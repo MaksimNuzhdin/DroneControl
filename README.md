@@ -4,6 +4,8 @@ A local English-language flight deck and independent MAVLink companion for one A
 
 The project is under active implementation. Real Gazebo flight and four-waypoint mission scenarios have passed; full P0/P1 acceptance, visual-task repeatability and the complete failure/soak matrix remain in progress. See [current status](STATUS.md) and [validation](docs/VALIDATION.md). No hardware flight is claimed.
 
+![Flight Deck with live onboard Gazebo video](docs/images/flight-deck-gazebo.png)
+
 ## Start
 
 Target: Ubuntu 22.04/24.04 x86_64, Python 3.10+, Gazebo Harmonic, OpenGL/EGL rendering and GStreamer. Clone with submodules, then:

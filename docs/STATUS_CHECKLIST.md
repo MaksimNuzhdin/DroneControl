@@ -1,13 +1,10 @@
 # Remaining acceptance work
 
-The environment is operational: Gazebo, native Python bindings, pinned plugin and hardware rendering have been verified. Actual rendered flight, waypoint execution, onboard recording, browser release/close and camera throughput are measured.
+The implementation and measured results are recorded in [VALIDATION.md](VALIDATION.md). This checklist covers outstanding verification rather than missing installation packages.
 
-1. Five fixed-seed precision landings passed with the calibrated wider nadir lens. Complete actual marker-removal recovery at different heights and manual abort; retain failed narrow-lens and evaluator-fixture baselines.
-2. Three 60-second follow seeds passed. Complete actual Urban building occlusion and explicit recovery without task resume. Native model/contact truth is evaluator-only.
-3. Rendered mission pause/resume/cancel, virtual RC and ground/companion crash passed. Finish GPS/glitch/battery/link and world-control scenarios. Readback confirms injection; observed FC behavior confirms reaction.
-4. Measure native desktop-browser blur/visibility loss. The in-app automation's tab creation/visibility control did not produce a real lifecycle transition; those attempts are not acceptance passes.
-5. Run a stable final 30-minute mixed session with source/display/RTF, queues, per-process CPU/RSS and command latency. The earlier 30-minute development session failed its RTF threshold and remains recorded.
-6. Verify clean checkout/bootstrap and offline rendered restart, then publish source, English user guide and compact evidence summaries to the new GitHub repository.
-7. Hardware commissioning remains a separate future activity: actual receiver takeover, UART/electrical setup, camera timestamps/calibration, Pi performance and bench tests without propellers.
+1. Finish the final 30-minute mixed session and the separate ten-minute baseline FIELD measurement. Preserve source/preview/RTF, queue, per-process CPU/RSS, encoder lifecycle and MP4 results.
+2. Run the native desktop-browser focus/visibility-loss check manually. The in-app automation retains document focus even when its panel is hidden; no real blur stimulus was delivered. Actual key release, tab close and ground/network loss are measured.
+3. Publish the final English guide, source and compact evidence summary, then inspect the remote core CI result.
+4. Physical FC/receiver/Pi commissioning remains separate future work. No hardware flight, electrical setup or physical camera clock/calibration result is inferred from SIM.
 
-The application must continue to start without automatic connection, arming, takeoff or resuming an old lease/task. Hardware results cannot be inferred from the simulator.
+Completed SIM checks include five fixed-seed precision landings, marker removal/reappearance at 6/3 m, abort at 5 m, three metric follow seeds, native Urban occlusion, verified four-waypoint flight, actual upload timeout/recovery, pause/resume/cancel, virtual RC, GPS/glitch/battery/link faults, owned ground/companion crashes, OS ENOSPC and encoder failure. Reset now recreates sensor systems and cancels old tasks; external clock rewind invalidates authority and commissioning through a bounded relay.

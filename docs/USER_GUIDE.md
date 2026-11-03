@@ -4,6 +4,8 @@ DroneControl is a local flight deck for a single ArduCopter vehicle. The ground 
 
 Start with simulation. Current measured results and unfinished acceptance work are listed in [validation](VALIDATION.md) and [project status](../STATUS.md). Hardware commissioning is a separate activity, described in [hardware migration](HARDWARE_MIGRATION.md). A successful software test does not establish real-aircraft readiness.
 
+![Flight Deck during image-based follow in Gazebo](images/flight-deck-gazebo.png)
+
 ## Install and start
 
 Supported development target: Ubuntu 22.04 or 24.04 x86_64, Python 3.10+, Gazebo Harmonic, GStreamer and an OpenGL/EGL-capable GPU. The measured reference host is documented in validation. For a fresh checkout:

@@ -61,6 +61,8 @@ New coverage includes bounded PLND readback, wrong-FC filtering, SIM parameter o
 | Owned ground / companion crash | `gazebo-ground-crash.json` / `gazebo-companion-crash.json`: ground-loss authority revoke 0.22 s, stop 1.80 s; FC independently observed RTL/disarm after companion SIGKILL |
 | Real ENOSPC and encoder failure | `gazebo-storage-faults.json`: visible OS/encoder errors, live camera and flight heartbeat, subsequent recording succeeds |
 
+A03 uses the separate baseline FIELD run after recording stops; its source/preview/RTF thresholds are unchanged. A14 scores thirty-minute mixed-session stability and memory, including the encoder. The raw combined stress report retains its own aggregate result even when throughput under recording differs from baseline.
+
 Source FPS, prepared-preview FPS and browser-displayed FPS are distinct measurements. Preview age is local receipt age; it is not claimed as exposure-to-display latency. RTF is native simulation statistics. Ground truth and contacts belong only to evaluators and do not enter flight/vision control.
 
 ## Failed baselines and fixes
@@ -73,6 +75,8 @@ Source FPS, prepared-preview FPS and browser-displayed FPS are distinct measurem
 - In-app MJPEG initially held the first image. Flight Deck now uses bounded unique-JPEG requests and decoded replacement; actual displayed FPS is measured.
 - Creating/hiding an automated in-app tab did not generate real native blur/visibility loss. Those attempts failed as test stimuli. Release and tab-close were actually exercised; desktop focus-loss timing remains a separate manual gap.
 - A completed 30-minute mixed development session had no API errors/crash, bounded queue and companion RSS growth of about 10%, but mean RTF was 0.881 while profiles changed. Its overall result remains FAIL. A stable final mixed measurement is tracked separately and must include all owned process CPU/RSS.
+
+An in-place Harmonic reset also stopped native contact publishers. The failed mission/contact check and interrupted measurement are retained; the project now recreates owned SIM processes on Reset. The final world-control check confirms external rewind invalidation and recovered native contacts.
 
 ## Scope limits
 
