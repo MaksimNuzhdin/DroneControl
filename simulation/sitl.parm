@@ -71,8 +71,8 @@ RNGFND1_SCALING 10
 RNGFND1_PIN 0
 RNGFND1_MAX_CM 5000
 
-# Explicit reference SIM scheduler: paired with 700 Hz physics/IMU.
-SCHED_LOOP_RATE 350
+# Explicit reference SIM scheduler: paired with 500 Hz physics/IMU.
+SCHED_LOOP_RATE 250
 # FC-owned SIM low-battery response.
 BATT_LOW_VOLT 10.5
 BATT_CRT_VOLT 9

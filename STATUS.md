@@ -32,7 +32,7 @@ The application, source and documentation are in English. The original Russian s
 | Mixed 30-minute development run | Completed without crash/API errors; bounded queue/companion RSS. Overall **FAIL** because mixed old/new profiles averaged RTF **0.881**; final stable run pending |
 | Physical FC, receiver, Pi/camera | **NOT RUN** |
 
-Gazebo system dependencies and hardware rendering are installed and verified. They are no longer blockers. The reference control profile uses 700 Hz physics/IMU and a 350 Hz FC scheduler, with stock arming checks enabled. Front HFOV is 60°; downward HFOV is 90° with its own intrinsics.
+Gazebo system dependencies and hardware rendering are installed and verified. They are no longer blockers. The reference control profile uses 500 Hz physics/IMU and a 250 Hz FC scheduler, with stock arming checks enabled. Front HFOV is 60°; downward HFOV is 90° with its own intrinsics.
 
 ## Documentation and continuation
 

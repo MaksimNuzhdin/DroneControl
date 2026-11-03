@@ -66,7 +66,7 @@ for world in ('field','urban','landing'):
     pieces=[]
     for plugin,system in [('physics','Physics'),('sensors','Sensors'),('user-commands','UserCommands'),('scene-broadcaster','SceneBroadcaster'),('imu','Imu'),('navsat','NavSat'),('contact','Contact')]:
         pieces.append(f'<plugin filename="gz-sim-{plugin}-system" name="gz::sim::systems::{system}">'+('<render_engine>ogre2</render_engine>' if plugin=='sensors' else '')+'</plugin>')
-    pieces.append('<physics name="physics" type="ignored"><max_step_size>0.00142857142857</max_step_size><real_time_factor>1</real_time_factor></physics>')
+    pieces.append('<physics name="physics" type="ignored"><max_step_size>0.002</max_step_size><real_time_factor>1</real_time_factor></physics>')
     pieces.append('<scene><ambient>0.6 0.6 0.6 1</ambient><background>0.55 0.7 0.85 1</background><shadows>false</shadows></scene>')
     pieces.append('<spherical_coordinates><surface_model>EARTH_WGS84</surface_model><latitude_deg>-35.363261</latitude_deg><longitude_deg>149.165230</longitude_deg><elevation>584</elevation><heading_deg>0</heading_deg></spherical_coordinates>')
     pieces.append('<light name="sun" type="directional"><pose>0 0 50 0 0 0</pose><diffuse>0.9 0.9 0.85 1</diffuse><specular>0.2 0.2 0.2 1</specular><direction>-0.5 0.2 -0.8</direction><cast_shadows>false</cast_shadows></light>')

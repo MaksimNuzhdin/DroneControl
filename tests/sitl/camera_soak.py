@@ -2,7 +2,10 @@
 import argparse
 import json
 import os
+import hashlib
+import subprocess
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 import numpy as np
 import requests
@@ -15,6 +18,13 @@ p.add_argument('--warmup',type=float,default=60)
 p.add_argument('--mixed',action='store_true',help='Require 30 min, one companion session, recording and multiple task kinds')
 p.add_argument('--output',type=Path,default=Path('artifacts/gazebo-camera-soak.json'))
 a=p.parse_args()
+scenario=json.loads((ROOT/'runtime/sim/scenario.json').read_text())
+parameter_file=ROOT/'simulation/sitl.parm';world_file=ROOT/'simulation/worlds'/(scenario['world']+'.sdf')
+rate=int(next(line.split()[1] for line in parameter_file.read_text().splitlines() if line.startswith('SCHED_LOOP_RATE ')))
+step=float(ET.parse(world_file).find('world/physics/max_step_size').text)
+reference_profile=dict(fc_scheduler_hz=rate,physics_hz=round(1/step),
+    parameter_sha256=hashlib.sha256(parameter_file.read_bytes()).hexdigest(),world_sha256=hashlib.sha256(world_file.read_bytes()).hexdigest(),
+    app_revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip())
 base='http://127.0.0.1:8766';rows=[];failures=[];started=time.monotonic()
 last_progress=started
 cpu_previous={}
@@ -86,7 +96,7 @@ metrics['processes']=process_metrics
 if a.mixed:
     checks.update(duration=a.duration>=1800,continuous_companion=metrics['companion_sessions']==1,mixed_tasks=len(metrics['task_kinds'])>=2,recording=metrics['recorded_samples']>=20)
     checks['bounded_process_memory']=all(name in process_metrics and process_metrics[name]['process_generations']==1 and process_metrics[name]['rss_growth_pct']<=20 for name in ('companion','ground','gazebo','sitl'))
-result=dict(mixed=a.mixed,result='PASS' if all(checks.values()) else 'FAIL',duration_s=a.duration,warmup_s=a.warmup,metrics=metrics,checks=checks,failures=failures,samples=rows)
+result=dict(mixed=a.mixed,result='PASS' if all(checks.values()) else 'FAIL',duration_s=a.duration,warmup_s=a.warmup,reference_profile=reference_profile,metrics=metrics,checks=checks,failures=failures,samples=rows)
 a.output.parent.mkdir(exist_ok=True,parents=True);a.output.write_text(json.dumps(result,indent=2))
 print(json.dumps({k:v for k,v in result.items() if k!='samples'},indent=2))
 if result['result']!='PASS':raise SystemExit(1)

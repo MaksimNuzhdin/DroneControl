@@ -47,7 +47,7 @@ The pinned SIM parameter file includes arming checks, GCS/GUIDED timeouts, fligh
 
 ## Rendering profile and remaining commissioning
 
-Both cameras retain 1280×720 at 30 Hz. The reference rendering profile disables 4x MSAA and shadows; occlusion still follows actual geometry. Physics uses a 1/700 s step paired with the explicitly configured 350 Hz ArduPilot loop, with stock gyro-rate checks enabled. An experimental 2.5 ms step was rejected by stock pre-arm gyro-rate checks and was reverted. Frame-rate/RTF thresholds were not lowered. OpenCV uses one worker thread per process to avoid oversubscription.
+Both cameras retain 1280×720 at 30 Hz. The reference rendering profile disables 4x MSAA and shadows; occlusion still follows actual geometry. Physics uses a 1/500 s step paired with the explicitly configured 250 Hz ArduPilot loop, with stock gyro-rate checks enabled. An experimental 2.5 ms step was rejected by stock pre-arm gyro-rate checks and was reverted. Frame-rate/RTF thresholds were not lowered. OpenCV uses one worker thread per process to avoid oversubscription.
 
 The API supplies video freeze, pause/reset, virtual RC and explicitly confirmed whitelisted GPS/battery/link/storage fault controls. Sensor writes require original-value retention and readback. Acceptance records actual FC behavior separately from successful injection. Contact topics are intended for the evaluator; merely defining a collision sensor is not a passed collision test.
 
@@ -57,9 +57,9 @@ Official references: [Gazebo installation](https://gazebosim.org/docs/harmonic/i
 
 ## Current reference control profile
 
-The measured reference profile uses a 350 Hz ArduPilot scheduler with 700 Hz
+The measured reference profile uses a 250 Hz ArduPilot scheduler with 500 Hz
 Gazebo physics/IMU. Both rates are explicit SIM settings, not changes to arming
-thresholds. The 2 m/s stop check passed at 1.88 s on this profile. Position gains
+thresholds. The latest rendered stop trial passes on this profile; exact timing is in the validation summary. Position gains
 and an 8-degree position-controller lean cap are SIM-only. The application
 companion retains its independent nominal 20 Hz loop.
 
@@ -69,3 +69,5 @@ reviewed precision profile requires a disarmed profile save/reconnect and a fres
 FC readback; it never silently carries commissioning into another configuration.
 
 Project Reset recreates the owned Gazebo/SITL processes with the same world and seed. Harmonic in-place reset was observed to lose contact publishers, so it is not used for the application Reset action. An external simulation-clock rewind is relayed through a bounded worker to invalidate companion authority, mission readback and landing commissioning without blocking the native camera callback. Use project Reset before continuing after an external rewind.
+
+The completed 30-minute stability run used the earlier 350/700 Hz profile. The 250/500 Hz profile was selected after the final 350/700 baseline missed RTF >=0.9. Its preliminary 120-second check measured RTF 0.958 and source 29.19 FPS; full flight/visual-task and ten-minute baseline checks are tracked independently. Stock gyro-rate/arming checks remain enabled.

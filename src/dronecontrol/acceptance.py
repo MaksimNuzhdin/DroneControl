@@ -1,6 +1,7 @@
 """Evidence runner. Core tests never substitute for rendered flight acceptance."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -38,7 +39,9 @@ def main(suite='core'):
             with log.open('w') as output:
                 result=subprocess.run([sys.executable,'-m','unittest','discover','-s',folder,'-p','test_*.py','-v'],cwd=ROOT,
                                       env=dict(os.environ,PYTHONPATH=str(ROOT/'src')),stdout=output,stderr=subprocess.STDOUT,timeout=120)
-            runs.append(dict(name=name,result='PASS' if result.returncode==0 else 'FAIL',exit_code=result.returncode,artifact=str(log.relative_to(ROOT))))
+            skipped=re.search(r'OK \(skipped=(\d+)\)',log.read_text())
+            skip_count=int(skipped.group(1)) if skipped else 0
+            runs.append(dict(name=name,result='FAIL' if result.returncode else 'NOT RUN' if skip_count else 'PASS',exit_code=result.returncode,skipped=skip_count,artifact=str(log.relative_to(ROOT))))
     ledger={key:dict(criterion=value,result='NOT RUN',reason='Full acceptance requires its real scenario and measured evidence') for key,value in CRITERIA.items()}
     if not shutil.which('gz'):
         for key in ('A01','A02','A03','A08','A09','A11','A14'):
@@ -103,4 +106,5 @@ def main(suite='core'):
     path=directory/('acceptance-'+suite+'.json');path.write_text(json.dumps(report,indent=2))
     print(json.dumps(dict(suite=suite,tests=runs,complete=report['complete'],report=str(path)),indent=2))
     if any(row['result']=='FAIL' for row in runs):raise SystemExit(1)
+    if any(row.get('skipped',0) for row in runs):raise SystemExit(2)
     if suite=='rendering' and not report['complete']:raise SystemExit(2)
