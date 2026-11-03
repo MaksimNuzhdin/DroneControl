@@ -72,7 +72,7 @@ Connect/disconnect and simulation reset invalidate commissioning. Verified missi
 
 `POST /api/v1/tasks/start` with `kind:"precision_land"`, a unique `request_id` and `confirmed:true` requires airborne armed GUIDED, verified parameters and a fresh calibrated down-camera marker 42 pose. Phases are ACQUIRING, LANDING and FINAL_DESCENT. Target packets are emitted only for new validated frames. The FC owns descent; no competing application velocity packets are sent during this task.
 
-Sustained target loss above final descent pauses and requests BRAKE. Pause/cancel can abort precision LAND; command observation remains separate from task state. Centered final descent below the reviewed boundary requires a fresh downward range sensor. PLND_STRICT=0 keeps normal LAND/RTL available without a marker. The precise loss/abort behavior remains subject to rendered acceptance; this is not a hardware commissioning API.
+Sustained target loss above final descent pauses and requests BRAKE. Pause/cancel can abort precision LAND; command observation remains separate from task state. Centered final descent below the reviewed boundary requires a fresh downward range sensor. PLND_STRICT=0 keeps normal LAND/RTL available without a marker. Rendered SIM marker-loss/reappearance and abort measurements are recorded in validation; this is not a hardware commissioning API.
 
 ## Isolated SIM fault injection
 

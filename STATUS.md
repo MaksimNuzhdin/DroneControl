@@ -18,18 +18,18 @@ The application, source and documentation are in English. The original Russian s
 | --- | --- |
 | Software regression | **80 PASS**: 39 unit/keyboard, 22 integration, 19 CameraDrone |
 | Rendered manual flight | **PASS**: takeoff, translation, yaw with corresponding image changes, HOLD, landing/disarm |
-| Rendered 2 m/s stopping | **PASS**, below 0.3 m/s in **1.88 s** after intention expiry |
-| Actual browser key release / tab close | **PASS**, stop in **1.73 / 1.62 s** |
+| Rendered 2 m/s stopping | **PASS**, below 0.3 m/s in **1.77 s** after intention expiry |
+| Actual browser key release / tab close | **PASS**, stop in **1.69 / 1.62 s** |
 | Native focus/visibility loss | Automation did not deliver native focus loss; manual desktop-browser timing remains |
-| Four-waypoint rendered mission | **PASS**, waypoint errors **0.03–0.67 m**, RTL and touchdown/disarm; pause/resume/cancel and ten-second non-restoration also PASS |
-| Camera 10-minute reference profile | **PASS**, source **26.63 FPS**, prepared preview **13.51 FPS**, mean RTF **0.906**, queue one, bounded companion RSS |
+| Four-waypoint rendered mission | **PASS**, waypoint errors **0.06–0.73 m**, RTL and touchdown/disarm; pause/resume/cancel and ten-second non-restoration also PASS |
+| Camera 10-minute final FIELD profile | **PASS**, source **29.10 FPS**, prepared preview **14.36 FPS**, mean RTF **0.973**, queue one, bounded companion RSS |
 | Browser display / state refresh | **13.77 FPS / 5.57 Hz** measured from actual DOM display updates |
 | Request latency under recording/CV | **PASS**, localhost p95 **44.42 ms** |
 | Rendered follow | Seeds 7, 9 and 11 passed 60 s each; p95 range error **1.31–1.34 m**, visibility **100%** |
-| Precision landing | **Five of five PASS**, offsets 0–2 m, native touchdown errors **0.003–0.009 m**; loss/recovery/abort checks separate |
+| Precision landing | **Five of five PASS**, offsets 0–2 m, native touchdown errors **0.003–0.017 m**; loss/recovery/abort checks separate |
 | Ground / companion crash in rendered flight | **PASS**, ground-loss stop **1.80 s**; independent receiver observed FC RTL/disarm after companion SIGKILL |
 | OS ENOSPC / encoder failure | **PASS**, visible errors, live flight loop/capture, successful recording recovery |
-| Mixed 30-minute development run | Completed without crash/API errors; bounded queue/companion RSS. Overall **FAIL** because mixed old/new profiles averaged RTF **0.881**; final stable run pending |
+| Mixed 30-minute stability | **PASS** stability on 350/700 Hz: continuous owned processes, queue one, companion RSS +4.83%, ground +9.51%, bounded encoder. Raw combined report remains **FAIL**, RTF 0.869; final 250/500 Hz throughput is measured separately |
 | Physical FC, receiver, Pi/camera | **NOT RUN** |
 
 Gazebo system dependencies and hardware rendering are installed and verified. They are no longer blockers. The reference control profile uses 500 Hz physics/IMU and a 250 Hz FC scheduler, with stock arming checks enabled. Front HFOV is 60°; downward HFOV is 90° with its own intrinsics.

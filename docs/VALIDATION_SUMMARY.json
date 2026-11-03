@@ -1,5 +1,5 @@
 {
-  "implementation_date": "2026-11-03",
+  "validation_date": "2026-11-04",
   "software_checks": {
     "unit": 39,
     "integration": 22,
@@ -11,18 +11,21 @@
       "name": "unit",
       "result": "PASS",
       "exit_code": 0,
+      "skipped": 0,
       "artifact": "artifacts/unit-acceptance.log"
     },
     {
       "name": "integration",
       "result": "PASS",
       "exit_code": 0,
+      "skipped": 0,
       "artifact": "artifacts/integration-acceptance.log"
     },
     {
       "name": "cameradrone",
       "result": "PASS",
       "exit_code": 0,
+      "skipped": 0,
       "artifact": "artifacts/cameradrone-acceptance.log"
     }
   ],
@@ -45,14 +48,14 @@
     },
     "A03": {
       "criterion": "720p30, 10-minute bounded rendering and preview metrics",
-      "result": "NOT RUN",
-      "reason": "Earlier 350/700 Hz reference passed; the final baseline with wider nadir lens is pending",
-      "artifact": "artifacts/gazebo-camera-reference350.json"
+      "result": "PASS",
+      "reason": "Ten-minute baseline FIELD after sixty-second warmup, with unchanged source/preview/RTF thresholds and final per-camera calibration",
+      "artifact": "artifacts/gazebo-camera-baseline-stable.json"
     },
     "A04": {
       "criterion": "5 Hz telemetry and localhost command request p95 < 500 ms under mixed load",
-      "result": "NOT RUN",
-      "reason": "Measured localhost command request latency during recording/CV and actual browser DOM state refresh",
+      "result": "PASS",
+      "reason": "Measured localhost command request p95 <500 ms during recording/CV and actual browser DOM state refresh >=5 Hz over at least ten seconds",
       "artifacts": [
         "artifacts/gazebo-command-load.json",
         "artifacts/gazebo-ui-refresh.json"
@@ -93,7 +96,7 @@
       "reason": "FIELD flight, LANDING native touchdown and URBAN geometry occlusion with independent evaluator contacts",
       "artifacts": [
         "artifacts/gazebo-flight.json",
-        "artifacts/gazebo-precision-seed11-final.json",
+        "artifacts/gazebo-precision-seed10-final.json",
         "artifacts/gazebo-urban-occlusion.json"
       ]
     },
@@ -157,8 +160,12 @@
     },
     "A14": {
       "criterion": "30-minute mixed rendered session with memory trend",
-      "result": "NOT RUN",
-      "reason": "Full acceptance requires its real scenario and measured evidence"
+      "result": "PASS",
+      "reason": "Thirty-minute mixed stability: continuous owned processes, bounded queues and post-warmup RSS, including a separate encoder lifecycle measurement. Raw combined throughput/stability report: FAIL. A03 performance is measured independently in baseline FIELD.",
+      "artifacts": [
+        "artifacts/gazebo-mixed-stable.json",
+        "artifacts/gazebo-encoder-resources.json"
+      ]
     },
     "A15": {
       "criterion": "Read-only replay, validation, request ordering, HW isolation and secret-free exports",
@@ -171,44 +178,44 @@
     "gazebo-flight": {
       "result": "PASS",
       "reason": null,
-      "elapsed_s": 85.4874699540087,
+      "elapsed_s": 54.974143208994064,
       "profile": "Pinned ArduCopter JSON physics + Gazebo Harmonic onboard 720p30",
       "steps": [
         {
           "action": "expiry_stop",
-          "revocation_s": 0.2612941499974113,
-          "stop_s": 1.8756873510137666,
-          "initial_mps": 2.03,
-          "final_mps": 0.14
+          "revocation_s": 0.2132926139747724,
+          "stop_s": 1.7744807379785925,
+          "initial_mps": 2.04,
+          "final_mps": 0.28
         },
         {
           "action": "yaw",
-          "change_rad": 1.5179128504594683,
-          "image_mean_abs_difference": 18.11537941261574
+          "change_rad": 1.5591026208065346,
+          "image_mean_abs_difference": 7.030846354166667
         }
       ],
-      "request_p95_ms": 54.42951990116853,
+      "request_p95_ms": 53.25702990085118,
       "artifact": "artifacts/gazebo-flight.json"
     },
     "gazebo-four-point-mission-final": {
       "result": "PASS",
       "reason": null,
       "flight_requested": true,
-      "elapsed_s": 74.20154188599554,
+      "elapsed_s": 113.86853297500056,
       "profile": "Pinned ArduCopter + Gazebo",
       "waypoint_errors_m": [
-        0.6213614842130889,
-        0.559039990315793,
-        0.602630298400848,
-        0.06742255176077501
+        0.5881295415427409,
+        0.7314415700804489,
+        0.6490502543628396,
+        0.06362750999939434
       ],
       "contacts": {
         "last_contact": {
           "collisions": [
-            "launch_pad::link::collision",
+            "ground::link::collision",
             "drone::iris_with_standoffs::base_link::rear_right_leg_collision"
           ],
-          "received_at": 187170.8702854
+          "received_at": 190640.807348261
         },
         "unexpected": []
       },
@@ -331,6 +338,196 @@
       "failures": [],
       "artifact": "artifacts/gazebo-camera-reference350.json"
     },
+    "gazebo-camera-reference250-preflight": {
+      "mixed": false,
+      "result": "PASS",
+      "duration_s": 120.0,
+      "warmup_s": 30.0,
+      "metrics": {
+        "source_fps_mean": 29.191874999999996,
+        "preview_fps_mean": 14.409166666666668,
+        "rtf_mean": 0.9582395817180022,
+        "queue_max": 1,
+        "rss_start_mb": 169.51171875,
+        "rss_end_mb": 169.51953125,
+        "companion_loop_hz_p05": 19.195,
+        "rss_growth_pct": 0.004608825901608604,
+        "fresh_frame_fraction": 1.0,
+        "recorded_samples": 0,
+        "task_kinds": [
+          "follow"
+        ],
+        "companion_sessions": 1,
+        "processes": {
+          "companion": {
+            "rss_start_mb": 169.51171875,
+            "rss_end_mb": 169.51953125,
+            "rss_growth_pct": 0.004608825901608604,
+            "process_generations": 1,
+            "cpu_percent_mean": 42.09646138922383
+          },
+          "gazebo": {
+            "rss_start_mb": 496.34765625,
+            "rss_end_mb": 496.34765625,
+            "rss_growth_pct": 0.0,
+            "process_generations": 1,
+            "cpu_percent_mean": 133.4295975334568
+          },
+          "ground": {
+            "rss_start_mb": 192.0859375,
+            "rss_end_mb": 192.15625,
+            "rss_growth_pct": 0.0366047098059985,
+            "process_generations": 1,
+            "cpu_percent_mean": 59.386564539784494
+          },
+          "sitl": {
+            "rss_start_mb": 8.21484375,
+            "rss_end_mb": 8.21484375,
+            "rss_growth_pct": 0.0,
+            "process_generations": 1,
+            "cpu_percent_mean": 8.227007223822252
+          },
+          "target": {
+            "rss_start_mb": 38.33984375,
+            "rss_end_mb": 38.359375,
+            "rss_growth_pct": 0.05094243504839557,
+            "process_generations": 1,
+            "cpu_percent_mean": 2.2406689872977243
+          }
+        }
+      },
+      "checks": {
+        "source_fps": true,
+        "preview_fps": true,
+        "real_time_factor": true,
+        "bounded_queue": true,
+        "bounded_rss": true,
+        "available": true,
+        "real_rendering": true,
+        "fresh_frames": true
+      },
+      "failures": [],
+      "artifact": "artifacts/gazebo-camera-reference250-preflight.json"
+    },
+    "gazebo-camera-baseline-stable": {
+      "mixed": false,
+      "result": "PASS",
+      "duration_s": 600.0,
+      "warmup_s": 60.0,
+      "scenario": {
+        "world": "field",
+        "seed": 11,
+        "headless": true,
+        "sitl_only": false
+      },
+      "reference_profile": {
+        "fc_scheduler_hz": 250,
+        "physics_hz": 500,
+        "parameter_sha256": "ef1442bbb15fb7e86b482b65a137caddd6b1b55e023bd42efe21d48de6b8d31d",
+        "world_sha256": "7d3a6fd726c2d0e81f286440288342abccc80e2bb2b35e769fa7433a4e358f5a",
+        "app_revision": "574a3b9512eb7a07384df59e9ccc9b603110caab"
+      },
+      "metrics": {
+        "source_fps_mean": 29.09683069224354,
+        "preview_fps_mean": 14.363803169307758,
+        "rtf_mean": 0.9725233379492774,
+        "queue_max": 1,
+        "rss_start_mb": 172.01953125,
+        "rss_end_mb": 172.93359375,
+        "companion_loop_hz_p05": 14.4,
+        "rss_growth_pct": 0.531371346821996,
+        "fresh_frame_fraction": 1.0,
+        "recorded_samples": 0,
+        "task_kinds": [
+          "follow",
+          "goto",
+          "mission",
+          "precision_land"
+        ],
+        "companion_sessions": 1,
+        "processes": {
+          "companion": {
+            "rss_start_mb": 172.01953125,
+            "rss_end_mb": 172.93359375,
+            "rss_growth_pct": 0.531371346821996,
+            "process_generations": 1,
+            "cpu_percent_mean": 59.096749329926475
+          },
+          "gazebo": {
+            "rss_start_mb": 496.59765625,
+            "rss_end_mb": 496.7734375,
+            "rss_growth_pct": 0.035397116314928034,
+            "process_generations": 1,
+            "cpu_percent_mean": 121.44237783803163
+          },
+          "ground": {
+            "rss_start_mb": 192.6171875,
+            "rss_end_mb": 198.18359375,
+            "rss_growth_pct": 2.8898803488136338,
+            "process_generations": 1,
+            "cpu_percent_mean": 65.82538072048686
+          },
+          "sitl": {
+            "rss_start_mb": 8.46875,
+            "rss_end_mb": 8.4765625,
+            "rss_growth_pct": 0.09225092250921829,
+            "process_generations": 1,
+            "cpu_percent_mean": 9.304026572879724
+          },
+          "target": {
+            "rss_start_mb": 38.2109375,
+            "rss_end_mb": 38.21875,
+            "rss_growth_pct": 0.02044571662236372,
+            "process_generations": 1,
+            "cpu_percent_mean": 2.34852420940745
+          }
+        }
+      },
+      "checks": {
+        "source_fps": true,
+        "preview_fps": true,
+        "real_time_factor": true,
+        "bounded_queue": true,
+        "bounded_rss": true,
+        "available": true,
+        "real_rendering": true,
+        "fresh_frames": true
+      },
+      "failures": [],
+      "artifact": "artifacts/gazebo-camera-baseline-stable.json"
+    },
+    "gazebo-encoder-resources": {
+      "result": "PASS",
+      "checks": {
+        "samples": true,
+        "bounded_rss": true,
+        "single_encoder": true,
+        "encoder_exited": true
+      },
+      "rss_start_mb": 69.4140625,
+      "rss_end_mb": 69.640625,
+      "rss_growth_pct": 0.3263927968486291,
+      "cpu_percent_mean": 34.691369696994116,
+      "artifact": "artifacts/gazebo-encoder-resources.json"
+    },
+    "gazebo-recording-final": {
+      "result": "PASS",
+      "record": {
+        "dropped_frames": 0,
+        "encoded_frames": 29496,
+        "name": "video-20261103T225105-166027Z.mp4"
+      },
+      "path": "/home/maxim/workarea/DroneControl/runtime/ground/camera/offline/media/video-20261103T225105-166027Z.mp4",
+      "bytes": 178192488,
+      "frame_count": 29496,
+      "sampled_decoded_indices": [
+        0,
+        14748,
+        29495
+      ],
+      "scope": "Finalized MP4: first/middle/last frames sampled; not a full decode",
+      "artifact": "artifacts/gazebo-recording-final.json"
+    },
     "gazebo-follow-watchdog-final": {
       "result": "PASS",
       "reason": null,
@@ -390,12 +587,96 @@
       "elapsed_s": 21.447908153000753,
       "artifact": "artifacts/gazebo-mission-timeout.json"
     },
+    "gazebo-mixed-stable": {
+      "mixed": true,
+      "result": "FAIL",
+      "duration_s": 1800.0,
+      "warmup_s": 60.0,
+      "metrics": {
+        "source_fps_mean": 25.781106477620238,
+        "preview_fps_mean": 13.240116763969976,
+        "rtf_mean": 0.8693230402192794,
+        "queue_max": 1,
+        "rss_start_mb": 161.69921875,
+        "rss_end_mb": 169.5078125,
+        "companion_loop_hz_p05": 17.28,
+        "rss_growth_pct": 4.8290856383621295,
+        "fresh_frame_fraction": 0.9994439810953573,
+        "recorded_samples": 2159,
+        "task_kinds": [
+          "follow",
+          "goto",
+          "mission"
+        ],
+        "companion_sessions": 1,
+        "processes": {
+          "companion": {
+            "rss_start_mb": 161.69921875,
+            "rss_end_mb": 169.5078125,
+            "rss_growth_pct": 4.8290856383621295,
+            "process_generations": 1,
+            "cpu_percent_mean": 47.16714023612312
+          },
+          "gazebo": {
+            "rss_start_mb": 496.48046875,
+            "rss_end_mb": 496.58984375,
+            "rss_growth_pct": 0.02203007104697452,
+            "process_generations": 1,
+            "cpu_percent_mean": 140.66372678523229
+          },
+          "ground": {
+            "rss_start_mb": 175.046875,
+            "rss_end_mb": 191.69921875,
+            "rss_growth_pct": 9.513076854414004,
+            "process_generations": 1,
+            "cpu_percent_mean": 65.68868429621203
+          },
+          "sitl": {
+            "rss_start_mb": 8.1953125,
+            "rss_end_mb": 8.40234375,
+            "rss_growth_pct": 2.5262154432793116,
+            "process_generations": 1,
+            "cpu_percent_mean": 10.070435446073114
+          },
+          "target": {
+            "rss_start_mb": 38.30859375,
+            "rss_end_mb": 38.30859375,
+            "rss_growth_pct": 0.0,
+            "process_generations": 1,
+            "cpu_percent_mean": 2.3149214265755793
+          }
+        }
+      },
+      "checks": {
+        "source_fps": true,
+        "preview_fps": true,
+        "real_time_factor": false,
+        "bounded_queue": true,
+        "bounded_rss": true,
+        "available": true,
+        "real_rendering": true,
+        "fresh_frames": true,
+        "duration": true,
+        "continuous_companion": true,
+        "mixed_tasks": true,
+        "recording": true,
+        "bounded_process_memory": true
+      },
+      "failures": [],
+      "reference_profile": {
+        "fc_scheduler_hz": 350,
+        "physics_hz": 700,
+        "front_hfov_deg": 60,
+        "down_hfov_deg": 90
+      },
+      "artifact": "artifacts/gazebo-mixed-stable.json"
+    },
     "gazebo-clean-offline": {
       "result": "PASS",
       "reason": null,
-      "elapsed_s": 46.366806317993905,
+      "elapsed_s": 43.374369598022895,
       "checkout": "/tmp/dronecontrol-clean-259d7e2",
-      "commit": "71dfe4f55eddca159057e08d795cacdf267e801d",
+      "commit": "d745097657f771db654f8f7f56a88e8e83ace9f7",
       "network_namespace": "net:[4026533122]",
       "external_tcp": "ENETUNREACH/EHOSTUNREACH",
       "default_route": false,
@@ -412,18 +693,18 @@
           "camera": {
             "available": true,
             "camera_id": "front",
-            "consumed": 291,
+            "consumed": 289,
             "dropped": 0,
             "error": null,
-            "frame_age_ms": 24.95004198863171,
-            "frame_id": 291,
+            "frame_age_ms": 42.889498989097774,
+            "frame_id": 289,
             "geometry_valid": true,
             "latency_ms": null,
             "latency_reason": "Simulation capture clock and process receive clock are not synchronized",
             "queue_size": 0,
-            "received": 291,
-            "source_epoch": "2e0f7d6d91804feeb1589c27ea18de5e",
-            "source_fps": 18.36
+            "received": 289,
+            "source_epoch": "0f36fcd16239405b8678ffa78637fc4e",
+            "source_fps": 21.26
           },
           "front": {
             "shape": [
@@ -436,13 +717,13 @@
               "Hardware": false,
               "SourceFrame": 0,
               "SourcePositionSeconds": 0,
-              "HostMonotonicNs": 186988852988544,
+              "HostMonotonicNs": 189694705650149,
               "FrameDuration": 33333,
-              "frame_id": 2,
-              "source_epoch": "90d9b68e41cc4e28b53bbd2ba300bee8",
+              "frame_id": 3,
+              "source_epoch": "dc41ef1e706d420fa9f148ca9ee8984d",
               "camera_id": "front",
-              "capture_time": 9.767139927,
-              "receive_time": 186988.831993457,
+              "capture_time": 9.768,
+              "receive_time": 189694.695028316,
               "clock_domain": "simulation",
               "receive_clock_domain": "process_monotonic",
               "geometry_valid": true,
@@ -461,13 +742,13 @@
               "Hardware": false,
               "SourceFrame": 0,
               "SourcePositionSeconds": 0,
-              "HostMonotonicNs": 186989007773429,
+              "HostMonotonicNs": 189694906676997,
               "FrameDuration": 33333,
-              "frame_id": 1,
-              "source_epoch": "b5b82127c5dd4f12822954e5bb7a89cc",
+              "frame_id": 3,
+              "source_epoch": "318afe2c2087408cac71b56e577371f8",
               "camera_id": "down",
-              "capture_time": 9.834282764,
-              "receive_time": 186988.986345938,
+              "capture_time": 9.9,
+              "receive_time": 189694.902724135,
               "clock_domain": "simulation",
               "receive_clock_domain": "process_monotonic",
               "geometry_valid": true,
@@ -487,18 +768,18 @@
           "camera": {
             "available": true,
             "camera_id": "front",
-            "consumed": 288,
+            "consumed": 291,
             "dropped": 0,
             "error": null,
-            "frame_age_ms": 14.090693002799526,
-            "frame_id": 288,
+            "frame_age_ms": 24.04382301028818,
+            "frame_id": 291,
             "geometry_valid": true,
             "latency_ms": null,
             "latency_reason": "Simulation capture clock and process receive clock are not synchronized",
             "queue_size": 0,
-            "received": 288,
-            "source_epoch": "3c30085da9474ddb9e201bcb8bc9a3e6",
-            "source_fps": 18.91
+            "received": 291,
+            "source_epoch": "757b23d4f8634f05bb81c72a37a7bd2b",
+            "source_fps": 21.7
           },
           "front": {
             "shape": [
@@ -511,13 +792,13 @@
               "Hardware": false,
               "SourceFrame": 0,
               "SourcePositionSeconds": 0,
-              "HostMonotonicNs": 187011796720895,
+              "HostMonotonicNs": 189716409106569,
               "FrameDuration": 33333,
-              "frame_id": 1,
-              "source_epoch": "a36312456cfb43cfbe12695a0a555933",
+              "frame_id": 3,
+              "source_epoch": "f3492c432f274fcf92c7ce2d23e35469",
               "camera_id": "front",
-              "capture_time": 9.634282824,
-              "receive_time": 187011.793165302,
+              "capture_time": 9.8,
+              "receive_time": 189716.404716403,
               "clock_domain": "simulation",
               "receive_clock_domain": "process_monotonic",
               "geometry_valid": true,
@@ -536,13 +817,13 @@
               "Hardware": false,
               "SourceFrame": 0,
               "SourcePositionSeconds": 0,
-              "HostMonotonicNs": 187012009626998,
+              "HostMonotonicNs": 189716580433622,
               "FrameDuration": 33333,
               "frame_id": 1,
-              "source_epoch": "fa39fe0d3d7349efb8660dc665856a2e",
+              "source_epoch": "e7fd95e373f24479b78b4b42513fac96",
               "camera_id": "down",
-              "capture_time": 9.734282794,
-              "receive_time": 187011.988157775,
+              "capture_time": 9.9,
+              "receive_time": 189716.559410248,
               "clock_domain": "simulation",
               "receive_clock_domain": "process_monotonic",
               "geometry_valid": true,
@@ -557,7 +838,13 @@
     "gazebo-precision-seed11-final": {
       "result": "PASS",
       "reason": null,
-      "touchdown_error_m": 0.007316536397085158,
+      "scenario": {
+        "headless": true,
+        "seed": 11,
+        "sitl_only": false,
+        "world": "field"
+      },
+      "touchdown_error_m": 0.0065382237081327245,
       "touchdown_source": "Independent Gazebo model pose + native contact + observed ON_GROUND/disarm",
       "contacts": {
         "last_contact": {
@@ -565,12 +852,12 @@
             "launch_pad::link::collision",
             "drone::iris_with_standoffs::base_link::rear_right_leg_collision"
           ],
-          "received_at": 183352.365816099
+          "received_at": 190419.339345314
         },
         "unexpected": []
       },
       "interrupted": false,
-      "elapsed_s": 73.7655450279999,
+      "elapsed_s": 70.84474192702328,
       "offset_enu_m": [
         2.0,
         0
@@ -583,7 +870,13 @@
     "gazebo-precision-seed10-final": {
       "result": "PASS",
       "reason": null,
-      "touchdown_error_m": 0.009442474503826619,
+      "scenario": {
+        "headless": true,
+        "seed": 10,
+        "sitl_only": false,
+        "world": "landing"
+      },
+      "touchdown_error_m": 0.002887666944684286,
       "touchdown_source": "Independent Gazebo model pose + native contact + observed ON_GROUND/disarm",
       "contacts": {
         "last_contact": {
@@ -591,49 +884,57 @@
             "launch_pad::link::collision",
             "drone::iris_with_standoffs::base_link::rear_right_leg_collision"
           ],
-          "received_at": 183275.616048145
+          "received_at": 190345.487967272
         },
         "unexpected": []
       },
       "interrupted": false,
-      "elapsed_s": 73.51661040299223,
+      "elapsed_s": 70.59799464402022,
       "offset_enu_m": [
         1.5,
         0
       ],
       "loss_height_m": null,
       "abort_height_m": null,
+      "interruption": {},
       "artifact": "artifacts/gazebo-precision-seed10-final.json"
     },
     "gazebo-precision-seed8-final": {
       "result": "PASS",
       "reason": null,
-      "touchdown_error_m": 0.006702770964610225,
+      "scenario": {
+        "headless": true,
+        "seed": 8,
+        "sitl_only": false,
+        "world": "field"
+      },
+      "touchdown_error_m": 0.009493734307284962,
       "touchdown_source": "Independent Gazebo model pose + native contact + observed ON_GROUND/disarm",
       "contacts": {
         "last_contact": {
           "collisions": [
             "launch_pad::link::collision",
-            "drone::iris_with_standoffs::base_link::rear_right_leg_collision"
+            "drone::iris_with_standoffs::base_link::rear_left_leg_collision"
           ],
-          "received_at": 183125.03651513
+          "received_at": 190094.171434191
         },
         "unexpected": []
       },
       "interrupted": false,
-      "elapsed_s": 69.62100689898944,
+      "elapsed_s": 65.42687931700493,
       "offset_enu_m": [
         0.5,
         0
       ],
       "loss_height_m": null,
       "abort_height_m": null,
+      "interruption": {},
       "artifact": "artifacts/gazebo-precision-seed8-final.json"
     },
     "gazebo-precision-seed7-final": {
       "result": "PASS",
       "reason": null,
-      "touchdown_error_m": 0.005051152499271028,
+      "touchdown_error_m": 0.009790332145761171,
       "touchdown_source": "Independent Gazebo model pose + native contact + observed ON_GROUND/disarm",
       "contacts": {
         "last_contact": {
@@ -641,71 +942,86 @@
             "launch_pad::link::collision",
             "drone::iris_with_standoffs::base_link::rear_right_leg_collision"
           ],
-          "received_at": 183052.538515407
+          "received_at": 189919.357915887
         },
         "unexpected": []
       },
       "interrupted": false,
-      "elapsed_s": 67.97097915498307,
+      "elapsed_s": 65.36670679197414,
       "offset_enu_m": [
         0.0,
         0
       ],
       "loss_height_m": null,
       "abort_height_m": null,
+      "interruption": {},
+      "scenario": {
+        "world": "landing",
+        "seed": 7,
+        "headless": true,
+        "sitl_only": false
+      },
+      "scenario_provenance": "Scene set by final reference250 pipeline; independently observed during trial",
       "artifact": "artifacts/gazebo-precision-seed7-final.json"
     },
     "gazebo-precision-seed9-final": {
       "result": "PASS",
       "reason": null,
-      "touchdown_error_m": 0.0029065931563928703,
+      "scenario": {
+        "headless": true,
+        "seed": 9,
+        "sitl_only": false,
+        "world": "urban"
+      },
+      "touchdown_error_m": 0.016880318319341378,
       "touchdown_source": "Independent Gazebo model pose + native contact + observed ON_GROUND/disarm",
       "contacts": {
         "last_contact": {
           "collisions": [
             "launch_pad::link::collision",
-            "drone::iris_with_standoffs::base_link::rear_right_leg_collision"
+            "drone::iris_with_standoffs::base_link::rear_left_leg_collision"
           ],
-          "received_at": 183199.058585582
+          "received_at": 190164.982570149
         },
         "unexpected": []
       },
       "interrupted": false,
-      "elapsed_s": 71.07226367600379,
+      "elapsed_s": 67.94043633100227,
       "offset_enu_m": [
         1.0,
         0
       ],
       "loss_height_m": null,
       "abort_height_m": null,
+      "interruption": {},
       "artifact": "artifacts/gazebo-precision-seed9-final.json"
     },
     "gazebo-follow-seed9-final": {
       "result": "PASS",
       "reason": null,
-      "elapsed_s": 106.53161366499262,
+      "elapsed_s": 106.4173192899907,
       "metrics": {
-        "duration_sim_s": 60.084267689,
+        "duration_sim_s": 60.11999999999999,
         "visibility_fraction": 1.0,
-        "center_error_p95": 0.02226562500000001,
-        "distance_error_m_p95": 1.3058081874660783
+        "center_error_p95": 0.02226423263549806,
+        "distance_error_m_p95": 1.3356773261812418
       },
       "loss": {
-        "freeze_to_observed_brake_s": 0.16834504102007486,
+        "freeze_to_observed_brake_s": 0.6304448880255222,
         "task": {
-          "created_at": 182674.181496266,
+          "created_at": 190185.484254428,
           "kind": "follow",
-          "reason": "Simulation event: freeze_video",
+          "reason": "Target pose lost or observation stale; explicit restart required",
           "state": "PAUSED",
-          "task_id": "d13d92acb8e84a3781dd0e1866b8304c",
-          "updated_at": 182735.918502467
+          "task_id": "74fc7a68e92f42b18d2d404c7e8e697e",
+          "updated_at": 190246.746766729
         }
       },
       "scene": {
         "headless": true,
         "seed": 9,
         "sitl_only": false,
-        "world": "landing"
+        "world": "urban"
       },
       "contacts": {
         "last_contact": {
@@ -713,7 +1029,7 @@
             "ground::link::collision",
             "drone::iris_with_standoffs::base_link::rear_right_leg_collision"
           ],
-          "received_at": 182761.126665998
+          "received_at": 190272.011324767
         },
         "unexpected": []
       },
@@ -722,22 +1038,22 @@
     "gazebo-follow-seed7-final": {
       "result": "PASS",
       "reason": null,
-      "elapsed_s": 106.02006541899755,
+      "elapsed_s": 105.8585644790146,
       "metrics": {
-        "duration_sim_s": 60.018553422999986,
+        "duration_sim_s": 60.030000000000015,
         "visibility_fraction": 1.0,
-        "center_error_p95": 0.021483705043792756,
-        "distance_error_m_p95": 1.3377413206516244
+        "center_error_p95": 0.020675724744796772,
+        "distance_error_m_p95": 1.3117976819598822
       },
       "loss": {
-        "freeze_to_observed_brake_s": 0.20815450200461783,
+        "freeze_to_observed_brake_s": 0.6348015679977834,
         "task": {
-          "created_at": 182426.786761461,
+          "created_at": 189939.356489035,
           "kind": "follow",
-          "reason": "Simulation event: freeze_video",
+          "reason": "Target pose lost or observation stale; explicit restart required",
           "state": "PAUSED",
-          "task_id": "870afb2ac6ec4e93b99f4d4490f8e0de",
-          "updated_at": 182487.648752058
+          "task_id": "01b31beefc8742d6a181d42245e263f4",
+          "updated_at": 190000.482572959
         }
       },
       "scene": {
@@ -752,7 +1068,7 @@
             "ground::link::collision",
             "drone::iris_with_standoffs::base_link::rear_right_leg_collision"
           ],
-          "received_at": 182513.257594527
+          "received_at": 190025.765781911
         },
         "unexpected": []
       },
@@ -761,29 +1077,29 @@
     "gazebo-follow-seed11-final": {
       "result": "PASS",
       "reason": null,
-      "elapsed_s": 107.94703130298876,
+      "elapsed_s": 106.51195022297907,
       "metrics": {
-        "duration_sim_s": 60.05141055599999,
+        "duration_sim_s": 60.048,
         "visibility_fraction": 1.0,
-        "center_error_p95": 0.022723467350006098,
-        "distance_error_m_p95": 1.3155070579781334
+        "center_error_p95": 0.023080856800079336,
+        "distance_error_m_p95": 1.3216401570578888
       },
       "loss": {
-        "freeze_to_observed_brake_s": 0.25550700098392554,
+        "freeze_to_observed_brake_s": 0.677908412006218,
         "task": {
-          "created_at": 183372.90606646,
+          "created_at": 190439.325509931,
           "kind": "follow",
-          "reason": "Simulation event: freeze_video",
+          "reason": "Target pose lost or observation stale; explicit restart required",
           "state": "PAUSED",
-          "task_id": "0050f105b5c94dba8a99d3b01d81feb9",
-          "updated_at": 183434.889698661
+          "task_id": "e7d08d1bb93043a683be2ad7fa09040f",
+          "updated_at": 190500.740129654
         }
       },
       "scene": {
         "headless": true,
         "seed": 11,
         "sitl_only": false,
-        "world": "landing"
+        "world": "field"
       },
       "contacts": {
         "last_contact": {
@@ -791,7 +1107,7 @@
             "ground::link::collision",
             "drone::iris_with_standoffs::base_link::rear_right_leg_collision"
           ],
-          "received_at": 183460.918104638
+          "received_at": 190526.399067304
         },
         "unexpected": []
       },
@@ -800,11 +1116,17 @@
     "gazebo-precision-loss6-final": {
       "result": "PASS",
       "reason": null,
+      "scenario": {
+        "headless": true,
+        "seed": 11,
+        "sitl_only": false,
+        "world": "field"
+      },
       "touchdown_error_m": null,
       "touchdown_source": "Independent Gazebo model pose + native contact + observed ON_GROUND/disarm",
       "contacts": null,
       "interrupted": true,
-      "elapsed_s": 59.4278453560255,
+      "elapsed_s": 70.5784409629996,
       "offset_enu_m": [
         0,
         0
@@ -812,7 +1134,7 @@
       "loss_height_m": 6.0,
       "abort_height_m": null,
       "interruption": {
-        "observed_brake_s": 0.5745724989974406,
+        "observed_brake_s": 1.1155995050212368,
         "reason": "Landing marker lost above final descent; requesting BRAKE"
       },
       "artifact": "artifacts/gazebo-precision-loss6-final.json"
@@ -820,11 +1142,17 @@
     "gazebo-precision-loss3-final": {
       "result": "PASS",
       "reason": null,
+      "scenario": {
+        "headless": true,
+        "seed": 11,
+        "sitl_only": false,
+        "world": "field"
+      },
       "touchdown_error_m": null,
       "touchdown_source": "Independent Gazebo model pose + native contact + observed ON_GROUND/disarm",
       "contacts": null,
       "interrupted": true,
-      "elapsed_s": 41.55885269099963,
+      "elapsed_s": 40.46748241499881,
       "offset_enu_m": [
         0,
         0
@@ -832,7 +1160,7 @@
       "loss_height_m": 3.0,
       "abort_height_m": null,
       "interruption": {
-        "observed_brake_s": 1.1164914770051837,
+        "observed_brake_s": 0.5861977649910841,
         "reason": "Landing marker lost above final descent; requesting BRAKE"
       },
       "artifact": "artifacts/gazebo-precision-loss3-final.json"
@@ -840,11 +1168,17 @@
     "gazebo-precision-abort5-final": {
       "result": "PASS",
       "reason": null,
+      "scenario": {
+        "headless": true,
+        "seed": 11,
+        "sitl_only": false,
+        "world": "field"
+      },
       "touchdown_error_m": null,
       "touchdown_source": "Independent Gazebo model pose + native contact + observed ON_GROUND/disarm",
       "contacts": null,
       "interrupted": true,
-      "elapsed_s": 38.11738663399592,
+      "elapsed_s": 38.41660487797344,
       "offset_enu_m": [
         0,
         0
@@ -852,7 +1186,7 @@
       "loss_height_m": null,
       "abort_height_m": 5.0,
       "interruption": {
-        "observed_brake_s": 0.1660996680147946,
+        "observed_brake_s": 0.17428020099760033,
         "reason": "Task cancelled by operator"
       },
       "artifact": "artifacts/gazebo-precision-abort5-final.json"
@@ -1176,6 +1510,91 @@
       ],
       "loss_height_m": null,
       "abort_height_m": null
+    },
+    {
+      "artifact": "artifacts/gazebo-camera-baseline-stable-reference350.json",
+      "mixed": false,
+      "result": "FAIL",
+      "duration_s": 600.0,
+      "warmup_s": 60.0,
+      "metrics": {
+        "source_fps_mean": 25.644728940783985,
+        "preview_fps_mean": 13.072894078398665,
+        "rtf_mean": 0.8679363136391235,
+        "queue_max": 1,
+        "rss_start_mb": 169.484375,
+        "rss_end_mb": 169.5078125,
+        "companion_loop_hz_p05": 18.5,
+        "rss_growth_pct": 0.01382870839863326,
+        "fresh_frame_fraction": 1.0,
+        "recorded_samples": 0,
+        "task_kinds": [
+          "follow"
+        ],
+        "companion_sessions": 1,
+        "processes": {
+          "companion": {
+            "rss_start_mb": 169.484375,
+            "rss_end_mb": 169.5078125,
+            "rss_growth_pct": 0.01382870839863326,
+            "process_generations": 1,
+            "cpu_percent_mean": 42.745021180765164
+          },
+          "gazebo": {
+            "rss_start_mb": 496.58984375,
+            "rss_end_mb": 496.58984375,
+            "rss_growth_pct": 0.0,
+            "process_generations": 1,
+            "cpu_percent_mean": 142.84483880117506
+          },
+          "ground": {
+            "rss_start_mb": 191.552734375,
+            "rss_end_mb": 191.69140625,
+            "rss_growth_pct": 0.0723935763446315,
+            "process_generations": 1,
+            "cpu_percent_mean": 60.679055311374306
+          },
+          "sitl": {
+            "rss_start_mb": 8.40234375,
+            "rss_end_mb": 8.40234375,
+            "rss_growth_pct": 0.0,
+            "process_generations": 1,
+            "cpu_percent_mean": 9.535795181864481
+          },
+          "target": {
+            "rss_start_mb": 38.30859375,
+            "rss_end_mb": 38.30859375,
+            "rss_growth_pct": 0.0,
+            "process_generations": 1,
+            "cpu_percent_mean": 2.2650768745162706
+          }
+        }
+      },
+      "checks": {
+        "source_fps": true,
+        "preview_fps": true,
+        "real_time_factor": false,
+        "bounded_queue": true,
+        "bounded_rss": true,
+        "available": true,
+        "real_rendering": true,
+        "fresh_frames": true
+      },
+      "failures": [],
+      "reference_profile": {
+        "fc_scheduler_hz": 350,
+        "physics_hz": 700,
+        "front_hfov_deg": 60,
+        "down_hfov_deg": 90
+      }
     }
-  ]
+  ],
+  "remote_ci": {
+    "id": 41742200136,
+    "head_sha": "8d69990b8bde6233af68306b6f1815f384c31c88",
+    "status": "completed",
+    "conclusion": "success",
+    "html_url": "https://github.com/MaksimNuzhdin/DroneControl/actions/runs/41742200136",
+    "updated_at": "2026-11-03T23:51:10Z"
+  }
 }

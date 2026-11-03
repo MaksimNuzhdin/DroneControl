@@ -8,7 +8,7 @@ Ubuntu 22.04 x86_64, Intel i7-8700 (12 logical CPUs), UHD Graphics 630 and appro
 
 ArduCopter 4.6.3 is pinned at `92b0cd788ec29406f26c6f9c31d5ceedbd1cc538`; the local binary SHA-256 is `82f171f82b0bdcddc5760569696b7c71a56f59e64106a8a7b0e67d0784e8fe63`. The official Gazebo plugin is pinned at `f116b03552d05c8d0b0bed5ed67033a1183121d1`. CameraDrone is pinned at `91151b2f19697fa2530e5819f53b52bb7f95db7a` plus the checked-in reproducible extension patch.
 
-The current SIM reference pairs 700 Hz physics/IMU with a 350 Hz FC scheduler. Stock arming checks remain enabled. Both onboard sensors retain nominal 1280×720 at 30 Hz; front HFOV is 60° and downward HFOV is 90°. Native CameraInfo intrinsics were compared with estimator calibration: approximately fx=1108.5126 front and fx=640 down. MSAA and shadows are disabled. OpenCV has one worker thread per process. The companion retains its own nominal 20 Hz loop. The independent user CameraDrone service on 8765 remains running as background load.
+The current SIM reference pairs 500 Hz physics/IMU with a 250 Hz FC scheduler. The completed 30-minute mixed stability run used the earlier 700/350 Hz pair; profile provenance is recorded separately. Stock arming checks remain enabled. Both onboard sensors retain nominal 1280×720 at 30 Hz; front HFOV is 60° and downward HFOV is 90°. Native CameraInfo intrinsics were compared with estimator calibration: approximately fx=1108.5126 front and fx=640 down. MSAA and shadows are disabled. OpenCV has one worker thread per process. The companion retains its own nominal 20 Hz loop. The independent user CameraDrone service on 8765 remains running as background load.
 
 The virtualenv exposes apt-installed Gazebo bindings through system site packages, installs locked application dependencies locally, and excludes unrelated user-site packages. This avoids the incompatible user protobuf package found during integration. No global Python package downgrade was required.
 
@@ -37,7 +37,7 @@ source scripts/_env.sh
 ./scripts/run_acceptance.sh --suite rendering
 ```
 
-The rendering evidence runner exits 2 while any full acceptance gate remains incomplete. Core passing never substitutes for full acceptance. CI configuration is checked in; remote CI results must be observed separately.
+The rendering evidence runner exits 2 while any full acceptance gate remains incomplete. Core passing never substitutes for full acceptance. Remote GitHub Actions runs the same core suite with Node 22 and publishes raw reports. The compact summary identifies the separately observed remote run; CI does not simulate rendered acceptance.
 
 ## Software regression
 
@@ -49,11 +49,11 @@ New coverage includes bounded PLND readback, wrong-FC filtering, SIM parameter o
 
 | Measurement | Evidence |
 | --- | --- |
-| Actual JSON-physics flight | `gazebo-flight.json`: 10 m takeoff, translation, yaw/image change, HOLD, landing/disarm; request p95 54.43 ms |
-| 2 m/s intention expiry | Speed below 0.3 m/s in 1.88 s; authority revoked in about 0.26 s |
-| Actual browser release / close | `gazebo-browser-release.json` / `gazebo-browser-close.json`: stop in 1.73 / 1.62 s |
-| Four waypoints | `gazebo-four-point-mission.json`: errors 0.65, 0.67, 0.63 and 0.03 m; observed RTL/disarm |
-| 10-minute reference rendering | `gazebo-camera-reference350.json`: source 26.63 FPS, prepared preview 13.51 FPS, mean RTF 0.906, queue ≤1, companion RSS 175.23→172.71 MB |
+| Actual JSON-physics flight | `gazebo-flight.json`: 10 m takeoff, translation, yaw/image change, HOLD, landing/disarm; request p95 53.26 ms |
+| 2 m/s intention expiry | Speed below 0.3 m/s in 1.77 s; authority revoked in 0.21 s |
+| Actual browser release / close | `gazebo-browser-release.json` / `gazebo-browser-close.json`: stop in 1.69 / 1.62 s |
+| Four waypoints | `gazebo-four-point-mission-final.json`: waypoint errors 0.59, 0.73, 0.65, 0.06 m; observed RTL, native touchdown contact and disarm |
+| Final 10-minute FIELD rendering | `gazebo-camera-baseline-stable.json`: source 29.10 FPS, prepared preview 14.36 FPS, mean RTF 0.973, queue ≤1, companion RSS 172.02→172.93 MB |
 | Actual browser preview | `gazebo-browser-preview.json`: 13.77 decoded unique displayed frames/s |
 | Actual state refresh | `gazebo-ui-refresh.json`: 5.57 DOM state updates/s |
 | Command requests during recording/CV | `gazebo-command-load.json`: p95 44.42 ms |
@@ -61,9 +61,17 @@ New coverage includes bounded PLND readback, wrong-FC filtering, SIM parameter o
 | Owned ground / companion crash | `gazebo-ground-crash.json` / `gazebo-companion-crash.json`: ground-loss authority revoke 0.22 s, stop 1.80 s; FC independently observed RTL/disarm after companion SIGKILL |
 | Real ENOSPC and encoder failure | `gazebo-storage-faults.json`: visible OS/encoder errors, live camera and flight heartbeat, subsequent recording succeeds |
 
-A03 uses the separate baseline FIELD run after recording stops; its source/preview/RTF thresholds are unchanged. A14 scores thirty-minute mixed-session stability and memory, including the encoder. The raw combined stress report retains its own aggregate result even when throughput under recording differs from baseline.
+A03 uses a separate ten-minute baseline FIELD run without recording; its source/preview/RTF thresholds are unchanged. A14 scores thirty-minute mixed-session stability and memory, including the encoder. The raw combined stress report retains its own aggregate result even when throughput under recording differs from baseline.
+
+Profile provenance: browser lifecycle/display, request-load, crash/fault, virtual RC and native Urban occlusion reports were collected on the 350/700 Hz reference. The final 250/500 Hz profile separately repeats rendered expiry/flight, four-waypoint flight, five nominal landings, three follow seeds, marker loss/abort and the ten-minute baseline. The 30-minute stability result is also explicitly a 350/700 Hz result. These older reports are retained with their original scope rather than represented as reruns.
 
 Source FPS, prepared-preview FPS and browser-displayed FPS are distinct measurements. Preview age is local receipt age; it is not claimed as exposure-to-display latency. RTF is native simulation statistics. Ground truth and contacts belong only to evaluators and do not enter flight/vision control.
+
+## Final visual-task repeatability
+
+The final 250/500 Hz profile passed all five nominal precision trials (seeds 7–11, east offsets 0/0.5/1/1.5/2 m). Independent Gazebo touchdown errors were 0.0098, 0.0095, 0.0169, 0.0029 and 0.0065 m. Each trial required fresh native contact, observed ON_GROUND and disarm. LANDING was exercised by seeds 7 and 10, FIELD by 8 and 11, and URBAN by 9. These are deterministic simulator results, not physical landing-accuracy claims.
+
+Follow seeds 7/9/11 each completed at least 60 simulation seconds at an 8 m requested distance. Visibility was 100%, center-error p95 was 2.07–2.31% of image width, and range-error p95 was 1.31–1.34 m. Actual source freeze produced observed BRAKE in 0.63–0.68 s; restored frames did not resume the task. Native Urban building occlusion/reappearance has separate evidence. Its reported additional wait after PAUSED is not the full occlusion-to-stop latency.
 
 ## Failed baselines and fixes
 
@@ -74,7 +82,7 @@ Source FPS, prepared-preview FPS and browser-displayed FPS are distinct measurem
 - Initial Kalman PLND trials oscillated; the reviewed SIM profile uses the FC raw-sensor estimator for external PnP measurements. This is not a custom descent controller.
 - In-app MJPEG initially held the first image. Flight Deck now uses bounded unique-JPEG requests and decoded replacement; actual displayed FPS is measured.
 - Creating/hiding an automated in-app tab did not generate real native blur/visibility loss. Those attempts failed as test stimuli. Release and tab-close were actually exercised; desktop focus-loss timing remains a separate manual gap.
-- A completed 30-minute mixed development session had no API errors/crash, bounded queue and companion RSS growth of about 10%, but mean RTF was 0.881 while profiles changed. Its overall result remains FAIL. A stable final mixed measurement is tracked separately and must include all owned process CPU/RSS.
+- A completed 30-minute mixed development session had no API errors/crash, bounded queue and companion RSS growth of about 10%, but mean RTF was 0.881 while profiles changed. Its overall result remains FAIL. The subsequent stable 700/350 Hz mixed run completed 30 minutes without API errors or process restarts. Queue depth stayed at one; companion/ground/Gazebo/SITL RSS grew 4.83%/9.51%/0.02%/2.53%. Its raw combined report remains FAIL because mean RTF was 0.869; the separate baseline also missed 0.9 at 0.868. The final 500/250 Hz profile was selected to address throughput, with unchanged acceptance thresholds.
 
 An in-place Harmonic reset also stopped native contact publishers. The failed mission/contact check and interrupted measurement are retained; the project now recreates owned SIM processes on Reset. The final world-control check confirms external rewind invalidation and recovered native contacts.
 
@@ -99,3 +107,11 @@ source scripts/_env.sh
 "$DRONECONTROL_PYTHON" tests/sitl/offline_restart_check.py
 exit
 ```
+
+## Compact report and manual browser gap
+
+After collecting evidence, run `./scripts/run_acceptance.sh --suite rendering`, then `python3 scripts/export_validation.py`. The exporter preserves PASS/FAIL/NOT RUN, profile provenance and failed baselines. It does not run flight tests or turn missing evidence into success.
+
+A05 remains incomplete until a native browser focus/visibility transition is actually delivered during motion and the aircraft is measured below 0.3 m/s within three seconds. Use a regular desktop browser, acquire the SIM keyboard lease, hold Space+Up until approximately 2 m/s, then switch windows without first releasing the movement keys. Record the actual lifecycle transition and telemetry timing; repeat by switching tabs. Restoring focus must not reacquire control. Synthetic JavaScript event dispatch and hiding the automation panel do not establish this result.
+
+Remote source CI passed for `8d69990b8bde6233af68306b6f1815f384c31c88`: [GitHub Actions run](https://github.com/MaksimNuzhdin/DroneControl/actions/runs/41742200136). The final documentation commit records these measured results separately.

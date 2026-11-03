@@ -2,6 +2,18 @@
 
 DroneControl uses two local processes. The ground server owns the browser UI and the CameraDrone source manager. The companion owns the sole application MAVLink connection, a 20 Hz flight loop, command authority, tasks and session events. Killing the browser or ground process does not remove the companion watchdog. Killing the companion requires an autopilot/external failsafe; a dead process cannot send HOLD.
 
+```mermaid
+flowchart LR
+    Browser <-->|REST and unique JPEG preview| Ground
+    Ground -->|Private requests and calibrated frames| Companion
+    Companion <-->|MAVLink commands and telemetry| FC[ArduCopter]
+    Gazebo -->|Native onboard camera images| Ground
+    Gazebo <-->|JSON physics| FC
+    RC[Independent virtual receiver] -->|Receiver overrides| FC
+```
+
+Ground-truth pose/contact subscriptions belong only to explicit test evaluators. They are absent from the image estimator and flight controller path.
+
 | Boundary | Responsibility | Transport |
 | --- | --- | --- |
 | Ground / `127.0.0.1:8766` | UI, camera source, media, local simulation controls | Browser REST, SSE, MJPEG |

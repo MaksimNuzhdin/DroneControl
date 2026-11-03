@@ -2,7 +2,7 @@
 
 A local English-language flight deck and independent MAVLink companion for one ArduCopter vehicle. It embeds the pinned CameraDrone video/recording stack, real Gazebo onboard cameras, exclusive command authority, keyboard flight, verified waypoint missions, visual tasks, telemetry and read-only replay.
 
-The project is under active implementation. Real Gazebo flight and four-waypoint mission scenarios have passed; full P0/P1 acceptance, visual-task repeatability and the complete failure/soak matrix remain in progress. See [current status](STATUS.md) and [validation](docs/VALIDATION.md). No hardware flight is claimed.
+The SIM application is implemented and has measured flight, mission, visual-task, fault and stability evidence. Full P0/P1 acceptance remains incomplete until native browser focus/visibility-loss timing is verified. See [current status](STATUS.md), [validation](docs/VALIDATION.md) and the exact profile provenance in the compact evidence summary. No hardware flight is claimed.
 
 ![Flight Deck with live onboard Gazebo video](docs/images/flight-deck-gazebo.png)
 
