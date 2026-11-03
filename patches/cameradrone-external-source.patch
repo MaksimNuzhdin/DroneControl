@@ -1,0 +1,218 @@
+diff --git a/camera_app/camera_api.py b/camera_app/camera_api.py
+index b113cb7..fb62614 100644
+--- a/camera_app/camera_api.py
++++ b/camera_app/camera_api.py
+@@ -67,9 +67,10 @@ def create_camera_app(engine, token):
+     def frame():
+         with engine.lock:
+             image = engine.jpeg
++            frame_metadata = dict(getattr(engine,'jpeg_metadata',{}))
+         if image is None:
+             raise RuntimeError('Camera is starting')
+-        return Response(image, mimetype='image/jpeg', headers={'Cache-Control':'no-store'})
++        return Response(image, mimetype='image/jpeg', headers={'Cache-Control':'no-store','X-Camera-Frame':json.dumps(frame_metadata,separators=(',',':'))})
+ 
+ 
+     @app.post('/api/settings')
+diff --git a/camera_app/host.py b/camera_app/host.py
+index 954cd56..8076a06 100644
+--- a/camera_app/host.py
++++ b/camera_app/host.py
+@@ -18,10 +18,10 @@ from version import VERSION
+ BASE=Path(__file__).resolve().parent
+ 
+ 
+-def create_host_app(directory=None, seed_inputs=False, runtime_path=None):
++def create_host_app(directory=None, seed_inputs=False, runtime_path=None, frame_source=None):
+     app=Flask(__name__)
+     app.config['MAX_CONTENT_LENGTH']=512*1024*1024
+-    manager=CameraManager(BASE,directory or os.environ.get('CAMERA_HOST_DATA',BASE.parent/'host-data'),seed_inputs=seed_inputs,runtime_path=runtime_path)
++    manager=CameraManager(BASE,directory or os.environ.get('CAMERA_HOST_DATA',BASE.parent/'host-data'),seed_inputs=seed_inputs,runtime_path=runtime_path,frame_source=frame_source)
+     app.extensions['camera_manager']=manager
+ 
+     @app.before_request
+@@ -120,7 +120,7 @@ def create_host_app(directory=None, seed_inputs=False, runtime_path=None):
+         except requests.RequestException as exc:
+             return jsonify(error='Selected source unavailable: '+str(exc),source=manager.mode),503
+         headers={k:v for k,v in upstream.headers.items() if k.lower() in
+-                 ('content-type','content-disposition','cache-control','content-range','accept-ranges')}
++                 ('content-type','content-disposition','cache-control','content-range','accept-ranges','x-camera-frame')}
+         if inline:headers.pop('Content-Disposition',None)
+         if streaming or path.startswith('/api/media/') or path.endswith('.jpg'):
+             def generate():
+@@ -153,7 +153,6 @@ def create_host_app(directory=None, seed_inputs=False, runtime_path=None):
+         if Path(name).name!=name or not name.startswith(('photo-','video-')):raise ValueError('Invalid media name')
+         return forward('/api/media/'+name,inline=True)
+ 
+-    @app.route('/api/<path:path>',methods=['GET','POST'])
+     def camera_proxy(path):
+         allowed={'GET':{'status','frame.jpg','media','clock'},'POST':{'settings','ai','track','transport','action/snapshot','action/snapshot_full',
+                      'action/record_start','action/record_stop','action/restart','action/autofocus'}}
+@@ -161,6 +160,13 @@ def create_host_app(directory=None, seed_inputs=False, runtime_path=None):
+             return jsonify(error='Unknown API route'),404
+         return forward('/api/'+path)
+ 
++    for method,paths in {'GET':('status','frame.jpg','media','clock','media/<name>'),
++                         'POST':('settings','ai','track','transport','action/<name>')}.items():
++        for path in paths:
++            def proxy(name=None,_path=path):
++                return camera_proxy(_path.replace('<name>',name) if name is not None else _path)
++            app.add_url_rule('/api/'+path,'camera_'+method+'_'+path,proxy,methods=[method])
++
+     return app
+ 
+ 
+diff --git a/camera_app/host_services.py b/camera_app/host_services.py
+index 6103f6a..d551097 100644
+--- a/camera_app/host_services.py
++++ b/camera_app/host_services.py
+@@ -41,7 +41,7 @@ def validate_camera_url(value):
+ 
+ 
+ class CameraManager:
+-    def __init__(self,base,directory,seed_inputs=False,runtime_path=None):
++    def __init__(self,base,directory,seed_inputs=False,runtime_path=None,frame_source=None):
+         self.base=Path(base);self.directory=Path(directory)
+         self.directory.mkdir(parents=True,exist_ok=True)
+         self.lock=threading.RLock()
+@@ -56,7 +56,8 @@ class CameraManager:
+         self.library=InputLibrary(self.directory/'inputs')
+         if seed_inputs:
+             self.library.seed(sorted((self.base.parent/'artifacts').glob('video-*.mp4'))[:2])
+-        self.offline=OfflineCamera(self.directory/'offline',self.base/'models',self.library)
++        self.offline=OfflineCamera(self.directory/'offline',self.base/'models',self.library,frame_source=frame_source)
++        self.local_modes=('simulator','replay')+((frame_source.kind,) if frame_source else ())
+         offline_app=create_camera_app(self.offline,self.token)
+         self.server=make_server('127.0.0.1',0,offline_app,threaded=True);self.server.daemon_threads=True
+         self.local_url='http://127.0.0.1:'+str(self.server.server_port)
+@@ -64,7 +65,7 @@ class CameraManager:
+         self.mode='simulator';self.generation=0
+         self.session_path=self.directory/'session.json'
+         saved=load_json(self.session_path,{})
+-        if saved.get('mode')=='pi':self.mode='pi';self.offline.set_active(False)
++        if saved.get('mode')=='pi' and frame_source is None:self.mode='pi';self.offline.set_active(False)
+         elif saved.get('mode')=='replay':
+             try:self.offline.switch('replay',saved.get('input_id'));self.mode='replay'
+             except ValueError:pass
+@@ -102,7 +103,7 @@ class CameraManager:
+         if not isinstance(values,dict) or set(values)-{'mode','input_id','camera_url'}:
+             raise ValueError('Source accepts mode, input_id and camera_url')
+         mode=values.get('mode')
+-        if mode not in ('pi','simulator','replay'):raise ValueError('Choose pi, simulator or replay')
++        if mode not in ('pi',)+self.local_modes:raise ValueError('Choose pi or an available local source')
+         url=validate_camera_url(values.get('camera_url',self.camera_url))
+         # Check before changing local state; a failed switch must leave the current source intact.
+         if mode=='replay':self.library.get(values.get('input_id'))
+diff --git a/camera_app/offline.py b/camera_app/offline.py
+index f153c2c..ca6a948 100644
+--- a/camera_app/offline.py
++++ b/camera_app/offline.py
+@@ -25,8 +25,13 @@ HARDWARE_SETTINGS={'AeEnable','ExposureTime','AnalogueGain','ExposureValue','Awb
+ SOFTWARE_SETTINGS=set(DEFAULTS)-HARDWARE_SETTINGS
+ 
+ 
++class FrameUnavailable(Exception):
++    """An external source has no new frame yet."""
++
++
+ class OfflineCamera:
+-    def __init__(self, directory, model_dir, library):
++    def __init__(self, directory, model_dir, library, frame_source=None):
++        self.external_source = frame_source
+         self.directory=Path(directory)
+         self.directory.mkdir(parents=True,exist_ok=True)
+         self.data=self.directory/'media';self.data.mkdir(exist_ok=True)
+@@ -50,7 +55,7 @@ class OfflineCamera:
+         self.paused=False;self.position_s=0;self.loops=0;self.source_index=0;self.phase=0
+         self.source_generation=0
+         self.active=True;self.running=True;self.status='starting';self.error=None
+-        self.jpeg=None;self.frame=None;self.analysis_frame=None
++        self.jpeg_metadata={};self.jpeg=None;self.frame=None;self.analysis_frame=None
+         self.analysis={};self.metadata={};self.ai_timestamp=0;self.analysis_frame_at=0
+         self.last_frame_at=0;self.preview_sequence=0;self.stream_clients=0
+         self.capture_times=collections.deque(maxlen=120)
+@@ -80,7 +85,7 @@ class OfflineCamera:
+             self._wake.set()
+ 
+     def switch(self,kind,input_id=None):
+-        if kind not in ('simulator','replay'):
++        if kind not in ('simulator','replay') and not (self.external_source and kind == self.external_source.kind):
+             raise ValueError('Unknown offline source')
+         path=entry=None
+         if kind=='replay':path,entry=self.library.get(input_id)
+@@ -97,7 +102,8 @@ class OfflineCamera:
+                 if self.video:self.video.release()
+                 self.video=candidate;self.image=image;self.input_path=path
+                 self.source=({'kind':'simulator','name':'Synthetic test camera'} if kind=='simulator' else
+-                             dict(kind='replay',name=entry['name'],input_id=input_id,input=entry))
++                             dict(kind='replay',name=entry['name'],input_id=input_id,input=entry) if kind=='replay' else
++                             dict(kind=kind,name=self.external_source.name))
+                 self.last_input=None;self.phase=0;self.source_index=0;self.position_s=0;self.loops=0
+                 self.paused=False;self.source_started=time.monotonic();self.source_generation+=1
+                 self.frame=self.jpeg=self.analysis_frame=None;self.analysis={}
+@@ -148,6 +154,8 @@ class OfflineCamera:
+         return frame
+ 
+     def read_source(self):
++        if self.external_source and self.source['kind'] == self.external_source.kind:
++            return self.external_source.read()
+         if self.source['kind']=='simulator':
+             self.source_index+=1
+             return self.synthetic(time.monotonic()-self.source_started)
+@@ -192,18 +200,24 @@ class OfflineCamera:
+                 self._wake.wait(.5);self._wake.clear();deadline=time.monotonic();continue
+             try:
+                 with self.lock:
+-                    frame=self.transform(self.read_source());now=time.monotonic()
++                    raw=self.read_source()
++                    if raw is None:
++                        self.status='unavailable' if not self.last_frame_at else 'stale' if time.monotonic()-self.last_frame_at>.5 else 'running'
++                        raise FrameUnavailable()
++                    frame=self.transform(raw);now=time.monotonic()
+                     self.frame=frame;self.last_frame_at=now;self.capture_times.append(now)
+                     self.metadata=dict(Source=self.source['kind'],Hardware=False,
+                         SourceFrame=self.source_index,SourcePositionSeconds=self.position_s,
+                         HostMonotonicNs=time.monotonic_ns(),FrameDuration=int(1_000_000/self.settings['fps']))
++                    if self.external_source and self.source['kind']==self.external_source.kind:
++                        self.metadata.update(self.external_source.metadata)
+                     if now-last_analysis>.12:
+                         self.analysis_frame=cv2.resize(frame,(640,360));self.analysis_frame_at=now;last_analysis=now
+-                    target=self.settings['preview_fps'] if self.stream_clients else min(2,self.settings['preview_fps'])
++                    target=self.settings['preview_fps'] if self.stream_clients or (self.external_source and self.source['kind']==self.external_source.kind) else min(2,self.settings['preview_fps'])
+                     if now-last_preview>=1/target-.002:
+                         ok,jpeg=cv2.imencode('.jpg',frame,[cv2.IMWRITE_JPEG_QUALITY,self.settings['jpeg_quality']])
+                         if ok:
+-                            self.jpeg=jpeg.tobytes();self.preview_sequence+=1;self.preview_times.append(now)
++                            self.jpeg=jpeg.tobytes();self.jpeg_metadata=dict(self.metadata,source_generation=self.source_generation);self.preview_sequence+=1;self.preview_times.append(now)
+                             self.condition.notify_all();last_preview=now
+                     if self.recorder:
+                         self.recorder.submit(frame)
+@@ -216,6 +230,8 @@ class OfflineCamera:
+                 deadline+=1/fps
+                 if deadline<time.monotonic()-.2:deadline=time.monotonic()
+                 self._wake.wait(max(0,deadline-time.monotonic()));self._wake.clear()
++            except FrameUnavailable:
++                self._wake.wait(.02);self._wake.clear()
+             except Exception as exc:
+                 LOG.exception('Offline capture failed')
+                 with self.lock:
+@@ -243,6 +259,8 @@ class OfflineCamera:
+ 
+     def submit(self,action,values=None):
+         with self.lock:
++            if self.external_source and self.source['kind']==self.external_source.kind and action in ('snapshot','record_start') and (not self.last_frame_at or time.monotonic()-self.last_frame_at>.5):
++                raise RuntimeError('External camera frame is unavailable or stale')
+             if action=='settings':
+                 validate_settings(values)
+                 changed={k for k,v in values.items() if v!=self.settings[k]}
+@@ -255,7 +273,9 @@ class OfflineCamera:
+                     raise ValueError('Stop recording before changing capture format or bitrate')
+                 self.settings=candidate;atomic_json(self.settings_path,self.settings)
+                 if changed&{'width','height','zoom','rotation'}:
+-                    self.vision.reset_geometry();self.source_generation+=1;self.analysis={}
++                    self.vision.reset_geometry();self.source_generation+=1;self.analysis={};self.ai_timestamp=0
++                    self.frame=self.jpeg=self.analysis_frame=None;self.last_frame_at=0
++                    if self.external_source:self.external_source.invalidate_geometry()
+                 self._wake.set();self.event('Software image settings updated')
+                 return dict(self.settings)
+             if action in ('autofocus','snapshot_full'):

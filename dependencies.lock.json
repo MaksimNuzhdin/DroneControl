@@ -1,0 +1,25 @@
+{
+  "CameraDrone": {
+    "url": "https://github.com/MaksimNuzhdin/CameraDrone.git",
+    "sha": "91151b2f19697fa2530e5819f53b52bb7f95db7a",
+    "license": "MIT"
+  },
+  "ardupilot": {
+    "url": "https://github.com/ArduPilot/ardupilot.git",
+    "sha": "92b0cd788ec29406f26c6f9c31d5ceedbd1cc538",
+    "reference": "Copter-4.6.3",
+    "license": "GPL-3.0-or-later"
+  },
+  "ardupilot_gazebo": {
+    "url": "https://github.com/ArduPilot/ardupilot_gazebo.git",
+    "sha": "f116b03552d05c8d0b0bed5ed67033a1183121d1",
+    "license": "LGPL-3.0"
+  },
+  "gazebo": {
+    "distribution": "Harmonic",
+    "sim_major": 8,
+    "transport_major": 13,
+    "msgs_major": 10,
+    "compatibility": "Candidate pairing; rendered acceptance has not run"
+  }
+}

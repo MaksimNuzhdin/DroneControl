@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+runtime/
+artifacts/*
+!artifacts/.gitkeep
+third_party/ardupilot/
+third_party/ardupilot_gazebo/
+*.egg-info/

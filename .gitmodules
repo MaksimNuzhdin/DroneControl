@@ -1,0 +1,3 @@
+[submodule "third_party/CameraDrone"]
+	path = third_party/CameraDrone
+	url = https://github.com/MaksimNuzhdin/CameraDrone.git
