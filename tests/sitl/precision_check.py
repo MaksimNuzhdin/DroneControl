@@ -26,8 +26,12 @@ def marker_visible(visible):
  pose=Pose(name='landing_pad');pose.orientation.w=1
  pose.position.x=0 if visible else 50;pose.position.y=0 if visible else 50
  pose.position.z=.04 # Match the world include; keep the plane above the launch pad.
- ok,response=observer.node.request(f"/world/{sim['scenario']['world']}/set_pose",pose,Pose,Boolean,1000)
- assert ok and response.data,'Could not change evaluator landing marker stimulus'
+ deadline=time.monotonic()+5
+ while time.monotonic()<deadline:
+  ok,response=observer.node.request(f"/world/{sim['scenario']['world']}/set_pose",pose,Pose,Boolean,1000)
+  if ok and response.data:return
+  time.sleep(.1) # A new native node needs bounded service-discovery time.
+ raise AssertionError('Could not change evaluator landing marker stimulus')
 
 def get(path):
  r=requests.get(b+path,timeout=3);r.raise_for_status();return r.json()

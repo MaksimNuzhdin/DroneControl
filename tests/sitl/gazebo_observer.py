@@ -46,3 +46,4 @@ class GazeboObserver:
     def close(self):
         self.node.unsubscribe(self.topic)
         for topic in self.contact_topics:self.node.unsubscribe(topic)
+        self.node=None

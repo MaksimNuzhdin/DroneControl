@@ -117,7 +117,7 @@ function render(value){
   $('nav-health').textContent=t.gps_fix>=3&&t.ekf_ok?'NAV READY':'NOT READY';$('endpoint').textContent=`${p.endpoint} · target ${p.vehicle_sysid}/${p.vehicle_compid}`;
   $('keyboard-toggle').textContent=lease?TEXT.keyboard:TEXT.acquireKeyboard;
   if(lease&&(a.generation!==lease.generation||a.owner!==owner)){lease=null;keys.clear();}
-  instrument('altitude',t.altitude_relative_m,'m');instrument('speed',t.velocity_ned?Math.hypot(...t.velocity_ned.slice(0,2)):null,'m/s');instrument('heading',t.heading_rad===null?null:t.heading_rad*180/Math.PI,'°',0);instrument('battery',t.battery_percent,'%',0);instrument('gps',t.gps_fix,'',0);
+  instrument('altitude',t.altitude_relative_m,'m');instrument('speed',t.velocity_ned?Math.hypot(...t.velocity_ned.slice(0,2)):null,'m/s');instrument('heading',t.heading_rad===null?null:t.heading_rad*180/Math.PI,'°',0);instrument('battery',t.battery_percent,'%',0);instrument('gps',t.gps_fix,'',0);$('battery-label').textContent=`BATTERY · ${scalar(t.voltage_v,1)} V`;
   $('task-state').textContent=value.task?.state || 'IDLE';$('task-kind').textContent=value.task?.kind?.replaceAll('_',' ').toUpperCase() || TEXT.noTask;$('task-reason').textContent=value.task?.reason || a.reason;
   $('mission-state').textContent=value.mission?`${value.mission.state.toUpperCase()} · ${value.mission.reason}`:'No verified mission. Upload while disarmed.';
   $('tracking-state').textContent=v.observation?.estimate?`${v.observation.estimate.method} · ${scalar(v.observation.estimate.distance_m)} m · ±${scalar(v.observation.estimate.uncertainty_m)} m · ${scalar(v.age_ms,0)} ms`:v.error || 'No metric target pose';

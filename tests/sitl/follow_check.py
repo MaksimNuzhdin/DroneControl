@@ -77,13 +77,15 @@ try:
  wait(lambda s:s['vision']['state']=='fresh' and (s['vision'].get('observation') or {}).get('camera_id')=='front' and (s['vision'].get('observation') or {}).get('estimate'))
  post('/api/v1/tasks/start',dict(kind='follow',distance_m=8,confirmed=True,request_id=uuid.uuid4().hex))
  stimulus(True)
- initial=observer.snapshot()['drone']['simulation_time'];deadline=time.monotonic()+100
+ initial=observer.snapshot()['drone']['simulation_time'];deadline=time.monotonic()+100;loss_began=None
  while time.monotonic()<deadline:
   s=state();truth=observer.snapshot()
   assert 'drone' in truth and 'follow_target' in truth
   elapsed=truth['drone']['simulation_time']-initial
   obs=s['vision'].get('observation') or {};estimate=obs.get('estimate')
   visible=bool(s['vision']['state']=='fresh' and obs.get('camera_id')=='front' and estimate)
+  if not visible and loss_began is None:loss_began=time.monotonic()
+  elif visible:loss_began=None
   target=truth['follow_target']['position'];drone=truth['drone']['position']
   rows.append(dict(elapsed_s=elapsed,visible=visible,
    center_error=abs(estimate['center_normalized'][0]-.5) if visible else None,
@@ -94,8 +96,8 @@ try:
    saved_frame_at=elapsed
   if a.occlusion and s['task']['state']=='PAUSED':
    assert not visible and target[1]>=23.5,'Loss must correspond to actual building occlusion'
-   began=time.monotonic();wait(lambda s:s['telemetry']['mode']=='BRAKE' and s['authority']['source']=='NONE',3)
-   loss=dict(occlusion_to_observed_brake_s=time.monotonic()-began,truth=truth)
+   wait(lambda s:s['telemetry']['mode']=='BRAKE' and s['authority']['source']=='NONE',3)
+   loss=dict(occlusion_to_observed_brake_s=time.monotonic()-loss_began,truth=truth)
    frame=requests.get(b+'/api/frame.jpg',timeout=2);frame.raise_for_status();a.output.with_suffix('.jpg').write_bytes(frame.content)
    motion_id=uuid.uuid4().hex;stimulus(False)
    wait(lambda s:s['vision']['state']=='fresh' and bool((s['vision'].get('observation') or {}).get('estimate')),10)

@@ -236,6 +236,7 @@ class AutopilotLink:
             return
         if self.blackout:
             self.telemetry['connected']=False
+            self._expire_exchanges(self.clock())
             return
         now = self.clock()
         if now-self.last_heartbeat_sent >= 1:
@@ -330,18 +331,25 @@ class AutopilotLink:
                 value.update(state='observed',reason='ACK and vehicle telemetry confirmed the requested state')
                 del self.pending[code]
                 self.event('command',command=dict(value))
-            elif now > value['deadline']:
-                value.update(state='timed_out',reason='No ACK and observed state before deadline')
-                del self.pending[code]
-                self.event('command',command=dict(value))
-        if self.mission and self.mission['state'] in ('uploading','reading') and now > self.mission['deadline']:
-            self.mission.update(state='failed',reason='Mission protocol timeout; explicit retry required')
-            self.event('mission',mission=self.mission_status())
+        self._expire_exchanges(now)
         self._retry_mission(now)
         self.parameters.tick(now,self.connection.mav,self.target)
         self.faults.tick(now,self.connection.mav,self.target)
         if not self.ready():
             self.telemetry['connected'] = False
+
+    def _expire_exchanges(self,now):
+        # Wall-clock deadlines continue even when an injected link fault blocks
+        # all wire I/O. Expiry itself never transmits or revives authority.
+        for code,identifier in list(self.pending.items()):
+            value=self.commands[identifier]
+            if now>value['deadline']:
+                value.update(state='timed_out',reason='No ACK and observed state before deadline')
+                del self.pending[code]
+                self.event('command',command=dict(value))
+        if self.mission and self.mission['state'] in ('uploading','reading') and now>self.mission['deadline']:
+            self.mission.update(state='failed',reason='Mission protocol timeout; explicit retry required')
+            self.event('mission',mission=self.mission_status())
 
     def snapshot(self):
         result = dict(self.telemetry)

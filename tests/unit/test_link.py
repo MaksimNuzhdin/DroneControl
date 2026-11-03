@@ -44,6 +44,17 @@ class LinkTests(unittest.TestCase):
         self.link.poll();self.assertEqual(self.link.commands[c['command_id']]['state'],'rejected')
         self.assertFalse(self.link.pending)
 
+    def test_blackout_suppresses_wire_io_but_not_exchange_deadlines(self):
+        command=self.link.command('arm')
+        self.link.upload([dict(command=M.MAV_CMD_NAV_WAYPOINT,latitude_int=123,longitude_int=456,altitude_m=10)])
+        self.link.blackout=True;sent=len(self.wire.mav.sent)
+        self.now+=21;self.link.poll()
+        self.assertEqual(len(self.wire.mav.sent),sent)
+        self.assertEqual(self.link.commands[command['command_id']]['state'],'timed_out')
+        self.assertEqual(self.link.mission['state'],'failed')
+        self.assertFalse(self.link.pending)
+        self.assertFalse(self.link.ready())
+
     def test_wrong_vehicle_and_timeouts(self):
         stamp=self.link.telemetry['heartbeat_at'];self.now+=1;self.heartbeat(armed=True,sysid=2)
         self.assertEqual(self.link.telemetry['heartbeat_at'],stamp)

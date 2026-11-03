@@ -157,6 +157,8 @@ class Companion:
             if p['kind']=='mavlink_blackout':
                 if p['enabled']:
                     self.link.blackout=True
+                    self.link.parameters.reset()
+                    self.link.faults.cancel_exchange()
                     self._stop('Injected SIM MAVLink blackout; FC owns link-loss response',hold=False)
                 else:
                     self.link.connect(self.profile)
