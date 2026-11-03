@@ -79,3 +79,19 @@ Source FPS, prepared-preview FPS and browser-displayed FPS are distinct measurem
 The moving target is a deterministic pose-driven fiducial at demo flight height, not a dynamically colliding car. Precision landing is SIM-only and requires explicit disarmed commissioning/readback after every connection/reset. Full follow seeds, landing repeatability, native Urban occlusion and the rendered failure matrix are tracked in the current ledger; an implemented button is not evidence.
 
 Physical FC/receiver/Pi operation, electrical setup, real camera calibration and real exposure-clock mapping are **NOT RUN**. See [HARDWARE_MIGRATION.md](HARDWARE_MIGRATION.md). Startup never restores authority, arming, takeoff or an old task.
+
+## Prepared offline restart check
+
+`tests/sitl/offline_restart_check.py` requires a separate, unused checkout with its own prepared virtualenv and SITL/plugin build directories. It checks that no default route exists and external TCP fails with ENETUNREACH/EHOSTUNREACH before starting anything. Two full app/simulator starts must yield fresh front/down 720p frames and actual FC navigation, initially without a connection, task or authority. It stops only processes it started.
+
+On the reference host the test runs in an unprivileged user/network namespace. Loopback and a local multicast route support Gazebo discovery; the host network is untouched. Git objects may be cached locally, but source trees, virtualenv and build products are separate. Preparation/build occurs before disabling Internet access. Example inside that separate checkout:
+
+```bash
+unshare --user --map-root-user --net bash
+ip link set lo up
+ip link set lo multicast on
+ip route add 224.0.0.0/4 dev lo
+source scripts/_env.sh
+"$DRONECONTROL_PYTHON" tests/sitl/offline_restart_check.py
+exit
+```
