@@ -11,6 +11,8 @@ import uuid
 os.environ.setdefault('MAVLINK20', '1')
 from pymavlink import mavutil
 from .domain import Conflict
+from .parameters import ParameterReadback
+from .sim_faults import SimulationFaults
 
 M = mavutil.mavlink
 MODES = {'STABILIZE': 0, 'ALT_HOLD': 2, 'AUTO': 3, 'GUIDED': 4, 'LOITER': 5, 'RTL': 6, 'LAND': 9, 'BRAKE': 17}
@@ -24,16 +26,21 @@ class AutopilotLink:
         self.commands = collections.OrderedDict()
         self.pending = {}
         self.mission = None
+        self.parameters = ParameterReadback()
+        self.faults=SimulationFaults()
+        self.blackout=False
         self.last_heartbeat_sent = 0
         self.last_home_request = 0
         self.telemetry = dict(connected=False, heartbeat_at=None, position_at=None, local_at=None,
-                              mode='UNKNOWN', armed=False, landed=None, gps_fix=None, ekf_ok=None,gps_at=None,ekf_at=None,
+                              mode='UNKNOWN', armed=False, landed=None, gps_fix=None, gps_raw_position=None, ekf_ok=None,gps_at=None,ekf_at=None,
                               battery_percent=None, voltage_v=None, home=None, latitude=None, longitude=None,
                               altitude_relative_m=None, altitude_amsl_m=None, velocity_ned=None,
                               local_ned=None, heading_rad=None, prearm_messages=[])
 
     def connect(self, profile):
+        changed=self.profile and (self.profile['endpoint'],self.profile['environment'])!=(profile['endpoint'],profile['environment'])
         self.close()
+        if changed:self.faults.reset()
         self.profile = profile
         self.connection = self.factory(profile['endpoint'], baud=profile['baudrate'],
                                        source_system=profile['source_sysid'], source_component=profile['source_compid'],
@@ -45,6 +52,9 @@ class AutopilotLink:
         return self.profile['vehicle_sysid'], self.profile['vehicle_compid']
 
     def close(self):
+        self.blackout=False
+        self.faults.cancel_exchange()
+        self.parameters.reset()
         if self.connection:
             self.connection.close()
         self.connection = None
@@ -52,18 +62,18 @@ class AutopilotLink:
             if command['state'] in ('pending', 'accepted'):
                 command.update(state='timed_out', reason='Transport disconnected')
         self.pending.clear()
-        if self.mission and self.mission['state'] not in ('verified','failed'):
+        if self.mission:
             self.mission.update(state='failed', reason='Transport disconnected')
         self.telemetry.update(connected=False, heartbeat_at=None, position_at=None, local_at=None,
-                              mode='UNKNOWN', armed=False, landed=None, local_ned=None,home=None,gps_fix=None,ekf_ok=None,gps_at=None,ekf_at=None,
+                              mode='UNKNOWN', armed=False, landed=None, local_ned=None,home=None,gps_fix=None,gps_raw_position=None,ekf_ok=None,gps_at=None,ekf_at=None,
                               battery_percent=None,voltage_v=None,latitude=None,longitude=None,altitude_relative_m=None,altitude_amsl_m=None,
-                              velocity_ned=None,heading_rad=None,prearm_messages=[])
+                              velocity_ned=None,heading_rad=None,prearm_messages=[],rangefinder_m=None,rangefinder_at=None)
         self.telemetry.pop('mission_item_reached',None)
         self.telemetry.pop('mission_current',None)
 
     def ready(self):
         stamp = self.telemetry['heartbeat_at']
-        return bool(self.connection and stamp is not None and self.clock()-stamp < self.profile['telemetry_timeout_s'])
+        return bool(not self.blackout and self.connection and stamp is not None and self.clock()-stamp < self.profile['telemetry_timeout_s'])
 
     def command(self, action, altitude=None, identifier=None):
         if not self.ready():
@@ -224,6 +234,9 @@ class AutopilotLink:
     def poll(self):
         if not self.connection:
             return
+        if self.blackout:
+            self.telemetry['connected']=False
+            return
         now = self.clock()
         if now-self.last_heartbeat_sent >= 1:
             self.connection.mav.heartbeat_send(M.MAV_TYPE_GCS,M.MAV_AUTOPILOT_INVALID,0,0,M.MAV_STATE_ACTIVE)
@@ -247,7 +260,9 @@ class AutopilotLink:
                                                  (M.MAVLINK_MSG_ID_EXTENDED_SYS_STATE,200000),
                                                  (M.MAVLINK_MSG_ID_SYS_STATUS,500000),
                                                  (M.MAVLINK_MSG_ID_GPS_RAW_INT,500000),
-                                                 (M.MAVLINK_MSG_ID_EKF_STATUS_REPORT,500000)]:
+                                                 (M.MAVLINK_MSG_ID_EKF_STATUS_REPORT,500000),
+                                                 (M.MAVLINK_MSG_ID_DISTANCE_SENSOR,100000),
+                                                 (M.MAVLINK_MSG_ID_MISSION_CURRENT,200000)]:
                         self.connection.mav.command_long_send(*self.target,M.MAV_CMD_SET_MESSAGE_INTERVAL,0,message_id,interval,0,0,0,0,0)
                     self.event('link',message='Selected ArduPilot heartbeat discovered; telemetry requested')
             elif kind == 'GLOBAL_POSITION_INT':
@@ -256,6 +271,13 @@ class AutopilotLink:
                          heading_rad=math.radians(msg.hdg/100) if msg.hdg != 65535 else None,position_at=now)
             elif kind == 'HOME_POSITION':
                 t['home']=dict(latitude=msg.latitude/1e7,longitude=msg.longitude/1e7,altitude_amsl_m=msg.altitude/1000)
+            elif kind == 'PARAM_VALUE':
+                name=msg.param_id.decode('ascii') if isinstance(msg.param_id,bytes) else msg.param_id
+                self.parameters.receive(name.rstrip('\x00'),msg.param_value)
+                self.faults.receive(name.rstrip('\x00'),msg.param_value,msg.param_type,now)
+            elif kind == 'DISTANCE_SENSOR' and msg.orientation==25:
+                if msg.min_distance<=msg.current_distance<=msg.max_distance:
+                    t.update(rangefinder_m=msg.current_distance/100,rangefinder_at=now)
             elif kind == 'LOCAL_POSITION_NED':
                 if all(math.isfinite(value) for value in (msg.x,msg.y,msg.z)):
                     t.update(local_ned=[msg.x,msg.y,msg.z],local_at=now)
@@ -269,6 +291,7 @@ class AutopilotLink:
             elif kind == 'GPS_RAW_INT':
                 t['gps_fix'] = msg.fix_type
                 t['gps_at'] = now
+                t['gps_raw_position'] = dict(latitude=msg.lat/1e7,longitude=msg.lon/1e7,altitude_amsl_m=msg.alt/1000)
             elif kind == 'EKF_STATUS_REPORT':
                 # ATTITUDE, HORIZ_VEL, VERT_VEL, POS_HORIZ_ABS and POS_VERT_ABS; reject uninitialised EKF.
                 t['ekf_at'] = now
@@ -315,6 +338,8 @@ class AutopilotLink:
             self.mission.update(state='failed',reason='Mission protocol timeout; explicit retry required')
             self.event('mission',mission=self.mission_status())
         self._retry_mission(now)
+        self.parameters.tick(now,self.connection.mav,self.target)
+        self.faults.tick(now,self.connection.mav,self.target)
         if not self.ready():
             self.telemetry['connected'] = False
 

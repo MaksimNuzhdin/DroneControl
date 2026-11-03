@@ -11,7 +11,34 @@ const $ = id => document.getElementById(id);
 let state=null,profiles=[],waypoints=[],lease=null,sequence=0,keys=new Set(),sending=false;
 let replay=null,replayRows=[],recording=false,roi=null,drag=null,activeTab='route',eventCursor=0;
 let videoSource=null,pollBusy=false,previewFailed=false;
-$('video').onerror=()=>{previewFailed=true;$('video').hidden=true;};
+let previewActive=false,previewPending=false,previewURL=null,previewIdentity=null,lastPreviewAt=0,previewCamera=null,previewMetadata={};
+const previewTimes=[];
+$('video').onerror=()=>{previewFailed=true;$('video').hidden=true;$('video-empty').hidden=false;};
+
+async function refreshPreview(){
+  if(previewPending||replay||document.hidden||!previewActive)return;
+  previewPending=true;const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),1000);let nextURL=null;
+  try{
+    const response=await fetch('/api/frame.jpg',{cache:'no-store',signal:abort.signal});
+    if(!response.ok)throw Error('Onboard frame unavailable');
+    const metadata=JSON.parse(response.headers.get('X-Camera-Frame')||'{}');
+    const identity=metadata.frame_id!==undefined?`${metadata.source_epoch}/${metadata.source_generation}/${metadata.frame_id}`:null;
+    if(identity!==null&&identity===previewIdentity){await response.body.cancel();return;}
+    const blob=await response.blob();nextURL=URL.createObjectURL(blob);
+    const decoded=new Image();decoded.src=nextURL;await decoded.decode();
+    if(replay){URL.revokeObjectURL(nextURL);nextURL=null;return;}
+    const old=previewURL;previewURL=nextURL;nextURL=null;$('video').src=previewURL;
+    if(old)URL.revokeObjectURL(old);
+    previewIdentity=identity;previewMetadata=metadata;previewCamera=metadata.camera_id||null;lastPreviewAt=Date.now();previewFailed=false;
+    previewTimes.push(lastPreviewAt);while(previewTimes.length>60)previewTimes.shift();
+    $('video').dataset.displayedCount=String(Number($('video').dataset.displayedCount||0)+1);
+    $('video').dataset.displayedTimeMs=String(lastPreviewAt);
+    $('video').hidden=false;$('video-empty').hidden=true;
+  }catch(error){previewFailed=true;if(Date.now()-lastPreviewAt>500){$('video').hidden=true;$('video-empty').hidden=false;}}
+  finally{if(nextURL)URL.revokeObjectURL(nextURL);clearTimeout(timer);previewPending=false;}
+}
+setInterval(refreshPreview,60);
+
 const owner=crypto.randomUUID();
 const headers={'Content-Type':'application/json','X-Camera-Client':'1','X-DroneControl-Client':'1'};
 function notice(message,error=false){
@@ -72,6 +99,7 @@ addEventListener('blur',()=>{keys.clear();if(lease)releaseKeyboard();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();if(lease)releaseKeyboard();}});
 addEventListener('pagehide',()=>{if(!lease)return;fetch('/api/v1/drone/lease/release',{method:'POST',headers,keepalive:true,body:JSON.stringify({token:lease.token,generation:lease.generation,sequence:++sequence})}).catch(()=>{});lease=null;});
 setInterval(async()=>{
+  if(lease&&(document.hidden||!document.hasFocus())){await releaseKeyboard();return;}
   const active=lease && keys.has('Space') && !editable(document.activeElement);$('deadman').classList.toggle('active',Boolean(active));
   if(!lease || sending || replay)return;sending=true;const old=lease;
   try{await api('/api/v1/drone/intentions',{token:old.token,generation:old.generation,sequence:++sequence,intention:DroneControls.intention(keys,$('keyboard-scheme').value,Boolean(active))});}catch(error){if(lease===old){lease=null;keys.clear();notice(error.message,true);}}finally{sending=false;}
@@ -80,6 +108,7 @@ function scalar(value,digits=1){return Number.isFinite(value)?value.toFixed(digi
 function instrument(id,value,unit='',digits=1){$(id).replaceChildren(document.createTextNode(scalar(value,digits)));if(unit){const small=document.createElement('small');small.textContent=' '+unit;$(id).append(small);}}
 function light(id,good){$(id).className=good?'ok':'bad';}
 function render(value){
+  $('altitude').dataset.renderCount=String(Number($('altitude').dataset.renderCount || 0)+1);$('altitude').dataset.renderTimeMs=String(Date.now());
   state=value;const t=value.telemetry,a=value.authority,p=value.profile,v=value.vision;
   $('environment').textContent=replay?TEXT.replay:p.environment==='SIM'?'SIMULATION':'HARDWARE';$('environment').className='badge '+(p.environment==='HW'?'hw':'sim');
   $('link-label').textContent=t.connected?`Connected · ${scalar(t.heartbeat_age_ms,0)} ms`:TEXT.disconnected;light('link-light',t.connected);
@@ -118,6 +147,7 @@ $('import-mission').onclick=()=>{const input=document.createElement('input');inp
 async function startTask(kind,extra={}){if(!await confirmAction(`Start ${kind.replaceAll('_',' ')} · ${state?.profile.environment || 'UNKNOWN'}`))return;const result=await api('/api/v1/tasks/start',{kind,request_id:crypto.randomUUID(),confirmed:true,...extra});notice(`${result.kind}: ${result.state}`);}
 $('start-mission').onclick=action(()=>startTask('mission'));
 $('start-follow').onclick=action(()=>startTask('follow',{distance_m:numberInput('follow-distance'),marker_id:state?.vision.follow_config?.marker_id??7,marker_size_m:state?.vision.follow_config?.marker_size_m??1}));
+$('commission-precision').onclick=action(async()=>{if(!await confirmAction('Verify SIM precision landing','Read back the reviewed PLND and loss policy parameters from the selected, disarmed SIM autopilot.'))return;const r=await api('/api/v1/tasks/landing/commission',{confirmed:true});notice(r.reason);});
 $('start-precision').onclick=action(()=>startTask('precision_land'));
 for(const name of ['pause','cancel','resume']){$('task-'+name).onclick=action(async()=>{if(!state?.task)throw Error('No current task');if(name==='resume'&&!await confirmAction('Resume task'))return;await api('/api/v1/tasks/'+name,{task_id:state.task.task_id,...(name==='resume'?{confirmed:true}:{})});});}
 document.querySelectorAll('[data-tab]').forEach(button=>button.onclick=()=>{activeTab=button.dataset.tab;document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('selected',b===button));for(const tab of ['route','follow','landing'])$(tab+'-tab').hidden=tab!==activeTab;});
@@ -133,18 +163,20 @@ $('record').onclick=action(async()=>{const r=await api('/api/action/'+(recording
 $('sim-start').onclick=action(async()=>{await api('/api/v1/sim/start',{world:$('world').value,seed:7,headless:true});notice('Starting rendered simulation; inspect simulator health for readiness');});
 for(const name of ['stop','pause','resume','reset'])$('sim-'+name).onclick=action(async()=>{await api('/api/v1/sim/'+name,{});notice('Simulation '+name+' requested. Tasks never resume automatically.');});
 function appendEvent(event){if(event.type==='telemetry')return;const row=document.createElement('div');row.className='event'+(['error'].includes(event.type)?' error':'');const stamp=document.createElement('time');stamp.textContent=event.wall_time?clockFormatter.format(new Date(event.wall_time)):'—';const message=document.createElement('p');message.textContent=event.message || (event.command?`${event.command.action}: ${event.command.state} · ${event.command.reason}`:event.task?`${event.task.kind}: ${event.task.state} · ${event.task.reason}`:event.reason || event.type);row.append(stamp,message);$('events').prepend(row);while($('events').children.length>80)$('events').lastChild.remove();}
-async function poll(){if(pollBusy||replay)return;pollBusy=true;try{const value=await api('/api/v1/drone/state');render(value);}catch(error){light('companion-light',false);$('companion-label').textContent=TEXT.unavailable;keys.clear();lease=null;$('notice').textContent=error.message;}finally{pollBusy=false;}}
+async function poll(){if(pollBusy||replay)return;pollBusy=true;try{const value=await api('/api/v1/drone/state');render(value);$('landing-readiness').textContent=(value.landing_commission?.state || 'unverified').toUpperCase()+' · '+(value.landing_commission?.reason || 'Explicit SIM commissioning required');}catch(error){light('companion-light',false);$('companion-label').textContent=TEXT.unavailable;keys.clear();lease=null;$('notice').textContent=error.message;}finally{pollBusy=false;}}
 async function slowPoll(){if(replay)return;try{
   const [camera,health,sim]=await Promise.all([api('/api/status'),api('/api/v1/drone/health'),api('/api/v1/sim/status')]);
   const age=camera.source?.kind==='gazebo'?health.gazebo_camera.frame_age_ms:camera.frame_age_ms;
-  const fresh=age!==null&&age<=500&&camera.status==='running';$('video-label').textContent=fresh?`${camera.source.kind} · ${scalar(age,0)} ms`:age!==null?'Stale':'Unavailable';light('video-light',fresh);
+  const sourceFresh=age!==null&&age<=500&&camera.status==='running';previewActive=sourceFresh;const fresh=sourceFresh&&Date.now()-lastPreviewAt<=500;$('video-label').textContent=fresh?`${camera.source.kind} · ${scalar(age,0)} ms`:age!==null?'Stale':'Unavailable';light('video-light',fresh);
   $('video-badge').textContent=camera.source?.kind==='simulator'?TEXT.lab:fresh?'● LIVE · '+camera.source.kind.toUpperCase():age===null?'NO SIGNAL':TEXT.stale;$('video-badge').className='video-badge'+(fresh?'':' stale');
-  $('camera-name').textContent='/ '+(health.gazebo_camera.camera_id || camera.source?.kind || 'unknown').toUpperCase();$('frame-info').textContent=`Frame ${health.gazebo_camera.frame_id || '—'} · age ${scalar(age,0)} ms`;
-  $('camera-rates').textContent=`Source ${scalar(camera.capture_fps)} / preview ${scalar(camera.preview_fps)} FPS`;
-  if(camera.source_epoch!==videoSource || fresh && previewFailed){videoSource=camera.source_epoch;previewFailed=false;$('video').src='/stream.mjpg?generation='+encodeURIComponent(videoSource)+'&retry='+Date.now();}
-  $('video').hidden=!fresh;$('video-empty-title').textContent=age!==null?'Video is stale':TEXT.noVideo;
+  $('camera-name').textContent='/ '+(previewCamera || health.gazebo_camera.camera_id || camera.source?.kind || 'unknown').toUpperCase();$('frame-info').textContent=`Frame ${previewMetadata.frame_id || '—'} · preview age ${lastPreviewAt?Date.now()-lastPreviewAt:'—'} ms`;
+  const displayedFPS=previewTimes.length>1?(previewTimes.length-1)*1000/(previewTimes.at(-1)-previewTimes[0]):0;$('camera-rates').textContent=`Source ${scalar(camera.capture_fps)} / preview ${scalar(fresh?displayedFPS:0)} FPS`;
+  if(!sourceFresh)previewCamera=null;
+  $('video').hidden=!fresh;$('video-empty').hidden=fresh;$('video-empty-title').textContent=age!==null?'Video is stale':TEXT.noVideo;
   $('video-empty-message').textContent=health.gazebo_camera.error ? 'Gazebo camera transport is unavailable. Complete simulation setup and start a prepared world.' : 'No fresh onboard frame. Follow is inhibited until a new observation is validated.';
-  $('sim-state').textContent=sim.running?`${sim.scenario.world.toUpperCase()} · ${sim.scenario.sitl_only?'SITL ONLY / NO RENDERED CAMERA':'Gazebo + SITL'} · seed ${sim.scenario.seed}`:'Rendered simulation not running';
+  $('sim-seed').textContent=`SEED ${sim.scenario?.seed ?? 7}`;
+  $('sim-state').textContent=sim.running?`${sim.scenario.world.toUpperCase()} · ${sim.scenario.sitl_only?'SITL ONLY / NO RENDERED CAMERA':'Gazebo + SITL'} · seed ${sim.scenario.seed} · RTF ${scalar(sim.real_time_factor,2)}`:'Rendered simulation not running';
+  $('recorder-error').hidden=!camera.recording_error;$('recorder-error').textContent=camera.recording_error?`Recording stopped: ${camera.recording_error}`:'';
   recording=Boolean(camera.recording);$('record').textContent=recording?'■ Stop recording':'● Record';
 }catch(error){$('video').hidden=true;$('video-label').textContent=TEXT.unavailable;}}
 function startEvents(){const stream=new EventSource('/api/v1/drone/events?after='+eventCursor);for(const name of ['command','task','authority','link','autopilot','error','mission','startup','mission_item_reached'])stream.addEventListener(name,event=>{if(replay)return;const value=JSON.parse(event.data);eventCursor=Math.max(eventCursor,value.sequence||0);appendEvent(value);});stream.addEventListener('snapshot',event=>{if(!replay)render(JSON.parse(event.data));});stream.onerror=()=>{};}
@@ -158,7 +190,7 @@ function showReplay(){const row=replayRows[Number($('replay-position').value)];r
 $('replay-position').oninput=showReplay;$('exit-replay').onclick=()=>{replay=null;$('replay-controls').hidden=true;poll();};
 addEventListener('resize',()=>{drawMap();drawOverlay();});
 setInterval(()=>{$('clock').textContent=clockFormatter.format(new Date())+' · Jerusalem';},1000);
-poll();loadProfiles().catch(error=>notice(error.message,true));startEvents();slowPoll();refreshSessions();setInterval(poll,200);setInterval(slowPoll,1000);setInterval(refreshSessions,30000);
+poll();loadProfiles().catch(error=>notice(error.message,true));startEvents();slowPoll();refreshSessions();setInterval(poll,180);setInterval(slowPoll,1000);setInterval(refreshSessions,30000);
 
 let rcTimer=null;
 $('rc-takeover').onclick=action(async()=>{

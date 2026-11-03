@@ -32,11 +32,50 @@ FRAME_CLASS 1
 FRAME_TYPE 1
 MOT_PWM_MIN 1100
 MOT_PWM_MAX 1900
-# Candidate internal-SITL stop-response tuning. Retain failed baseline reports.
-# This parameter is never written to HW; rendered Gazebo tuning remains unverified.
-PSC_VELXY_P 3
+# SIM-only position shaping for the explicit 2 m/s stop criterion.
+# Measured baseline and tuning reports are retained under artifacts/.
+PSC_VELXY_P 1.5
+PSC_POSXY_P 1.5
+PSC_JERK_XY 10
+# Keep the down-camera marker visible during position corrections.
+PSC_ANGLE_MAX 8
 # Explicitly confirmed mission start replaces raising a virtual RC throttle.
 # Bit 1 permits AUTO takeoff without an RC throttle gesture; pre-arm checks stay enabled.
 AUTO_OPTIONS 2
 # Do not inherit the firmware default that continues pilot-controlled modes on GCS loss.
 FS_OPTIONS 0
+
+# Precision landing: MAVLink image pose; companion aborts loss above 2 m.
+# FC continues normal LAND without a target; GCS failsafe remains authoritative.
+PLND_ENABLED 1
+PLND_TYPE 1
+PLND_EST_TYPE 0
+# Measured image pipeline delay, accounted for by the FC inertial history.
+PLND_LAG 0.12
+PLND_STRICT 0
+PLND_RET_MAX 0
+PLND_TIMEOUT 0.5
+PLND_ALT_MIN 2
+PLND_ALT_MAX 10
+PLND_XY_DIST_MAX 0.75
+PLND_CAM_POS_X 0
+PLND_CAM_POS_Y 0
+PLND_CAM_POS_Z 0.1
+PLND_YAW_ALIGN 0
+PLND_OPTIONS 0
+
+# Official SITL analog sonar: simulated ground range, never a target position feed.
+SIM_SONAR_SCALE 10
+RNGFND1_TYPE 1
+RNGFND1_SCALING 10
+RNGFND1_PIN 0
+RNGFND1_MAX_CM 5000
+
+# Explicit reference SIM scheduler: paired with 700 Hz physics/IMU.
+SCHED_LOOP_RATE 350
+# FC-owned SIM low-battery response.
+BATT_LOW_VOLT 10.5
+BATT_CRT_VOLT 9
+BATT_LOW_TIMER 2
+BATT_FS_LOW_ACT 2
+BATT_FS_CRT_ACT 1

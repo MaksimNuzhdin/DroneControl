@@ -2,6 +2,7 @@
 import argparse
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -36,8 +37,8 @@ if subprocess.run(['git','apply','--reverse','--check',str(patch)],cwd=camera,ca
 if args.simulation or args.sitl:
     autopilot=prepare('ardupilot')
     run(['git','submodule','update','--init','--recursive'],autopilot)
-    run(['./waf','configure','--board','sitl'],autopilot)
-    run(['./waf','copter','-j4'],autopilot)
+    run([sys.executable,'waf','configure','--board','sitl'],autopilot)
+    run([sys.executable,'waf','copter','-j4'],autopilot)
 if args.simulation:
     plugin=prepare('ardupilot_gazebo')
     run(['cmake','-S',str(plugin),'-B',str(plugin/'build'),'-DCMAKE_BUILD_TYPE=RelWithDebInfo'])

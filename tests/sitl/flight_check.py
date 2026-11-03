@@ -10,6 +10,8 @@ import time
 import uuid
 from pathlib import Path
 import requests
+from flight_lock import claim
+claim()
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--base',default='http://127.0.0.1:8766')

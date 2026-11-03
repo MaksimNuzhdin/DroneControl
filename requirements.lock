@@ -17,3 +17,4 @@ pyserial==3.5
 lxml==6.0.2
 fastcrc==0.3.4
 setuptools==80.9.0
+future==1.0.0

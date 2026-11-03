@@ -1,12 +1,12 @@
 # DroneControl
 
-A local English-language ground station and independent companion for one ArduCopter vehicle. It embeds the pinned CameraDrone camera/recording stack and supplies a native Gazebo image adapter, explicit command authority, missions, telemetry and session replay.
+A local English-language flight deck and independent MAVLink companion for one ArduCopter vehicle. It embeds the pinned CameraDrone video/recording stack, real Gazebo onboard cameras, exclusive command authority, keyboard flight, verified waypoint missions, visual tasks, telemetry and read-only replay.
 
-**Status:** executable foundation with real SITL testing; full rendered P0/P1 acceptance is incomplete. Camera absence is displayed honestly. See [STATUS.md](STATUS.md) and [validation](docs/VALIDATION.md). Precision-landing flight is currently inhibited pending commissioning and acceptance. No real flight is claimed.
+The project is under active implementation. Real Gazebo flight and four-waypoint mission scenarios have passed; full P0/P1 acceptance, visual-task repeatability and the complete failure/soak matrix remain in progress. See [current status](STATUS.md) and [validation](docs/VALIDATION.md). No hardware flight is claimed.
 
-## Quick start
+## Start
 
-Target: Ubuntu 22.04/24.04 x86_64, Python 3.10+, Gazebo Harmonic, OpenGL/EGL-capable rendering, GStreamer x264/MP4 plugins. System installation is an explicit separate operation:
+Target: Ubuntu 22.04/24.04 x86_64, Python 3.10+, Gazebo Harmonic, OpenGL/EGL rendering and GStreamer. Clone with submodules, then:
 
 ```bash
 ./scripts/install_system.sh
@@ -16,77 +16,47 @@ Target: Ubuntu 22.04/24.04 x86_64, Python 3.10+, Gazebo Harmonic, OpenGL/EGL-cap
 ./scripts/run_sim.sh --world field
 ```
 
-Open **http://127.0.0.1:8766/**. The existing independent CameraDrone service on port 8765 is preserved. Ground and companion use ports 8766 and 8767; application telemetry and independent virtual RC use UDP destinations 14550 and 14551. Startup never arms, takes off, selects hardware automatically or resumes a task.
+Open [Flight Deck](http://127.0.0.1:8766/). Select the SIM profile and Connect. Startup never arms, takes off, selects hardware or resumes previous authority. The installer adds the official Gazebo apt repository if necessary and requires sudo in your terminal. Prepared local assets support offline operation after initial installation/build.
 
-If the Gazebo apt repository is not configured, `install_system.sh` stops with the official installation link and exact package names. It does not change networking, firewall, SSH or radio settings. The initial installation needs network access. Prepared local models, UI assets and worlds do not depend on Fuel, map tiles, cloud services or frontend CDNs.
+For installation, flight procedures, missions, visual tasks, recordings, troubleshooting and shutdown, read the **[User Guide](docs/USER_GUIDE.md)**.
 
-To run the application without installing rendering dependencies:
+## Keyboard
 
-```bash
-./scripts/bootstrap.sh
-./scripts/run_app.sh
-```
-
-The UI is available, but the default Gazebo camera remains **unavailable**. For a genuine non-rendering autopilot test, build the pinned ArduCopter with `scripts/build_sitl.sh`, then run:
-
-```bash
-./scripts/run_sim.sh --world field --sitl-only
-```
-
-This explicit internal-physics profile provides real MAVLink flight behavior and **no rendered onboard camera**. It does not satisfy Gazebo acceptance. The UI must not be confused with a completed flight simulator.
-
-## Flight workflow
-
-1. Select the explicit SIM profile and Connect. Wait for fresh position, healthy GPS/EKF and observed FC state.
-2. Select GUIDED, then Arm motors. Confirm each action and wait for its observed result. Arming failures remain visible with FC status text; checks are never disabled to force progress.
-3. Confirm Take off to the configured relative-home altitude.
-4. Acquire keyboard control explicitly. Hold **Space** while moving.
-5. Use HOLD, Land here, or Return & land. Disarm is only accepted after ON_GROUND is observed.
-
-The default keyboard layout implements the requested two sticks:
+Acquire keyboard control in airborne GUIDED, then hold **Space** to move. Directions are relative to the aircraft:
 
 | Left stick | Action | Right stick | Action |
 | --- | --- | --- | --- |
 | W | Ascend | ↑ | Forward |
 | S | Descend | ↓ | Backward |
-| A | Move left | ← | Yaw left |
-| D | Move right | → | Yaw right |
+| A | Strafe left | ← | Yaw left |
+| D | Strafe right | → | Yaw right |
 
-The movement frame is **body FRD**. ArduPilot manages the actual bank/pitch necessary for commanded velocity. Default limits are 2 m/s horizontal, 1 m/s vertical and 30°/s yaw; diagonals are normalized. Releasing Space sends zero. Blur, a hidden/closed tab, expired intentions or the 300 ms backend lease revoke movement. The RC Mode 2 layout is also selectable; switching layouts releases the old lease and requires explicit reacquisition.
+Default limits: 2 m/s horizontal, 1 m/s vertical, 30°/s yaw; diagonals are normalized. Release Space to send zero. Blur, hidden/closed tabs and expired intentions revoke movement through an independent 300 ms server lease. The RC Mode 2 alternative is selectable; layout changes release authority.
 
-For missions, click the offline ENU map to place waypoints, upload while disarmed, wait for complete readback verification, then arm and start the verified mission. The generated mission includes takeoff and a final RTL. Pause/cancel request a navigation-valid HOLD and never restore old authority automatically.
-
-The original CameraDrone source controls, presets, snapshots, finalized MP4, local media and synthetic/replay laboratory are available through **Camera Studio**. Synthetic and replay sources are labeled; they do not become Gazebo acceptance. Metric follow requires a fresh calibrated front-camera fiducial pose; selecting an ROI only starts the overlay, not flight.
-
-## Stop and verify
+## Verify and stop
 
 ```bash
-./scripts/stop_sim.sh
-./scripts/stop_app.sh
 ./scripts/run_acceptance.sh --suite core
 ./scripts/run_acceptance.sh --suite rendering
+./scripts/stop_sim.sh
+./scripts/stop_app.sh
 ```
 
-Stop affects only recorded process groups whose PID/start identity still matches the launched process. No global kill commands are used. `--suite rendering` currently exits 2 and records missing rendered evidence; it does not manufacture PASS results.
+Rendering acceptance reports missing scenarios and exits 2 while incomplete. Explicit flight scripts under `tests/sitl/` actually fly the isolated SIM and are separate from unit discovery; see the guide before running them. Only identity-checked owned processes are stopped. Runtime profiles, tokens, recordings, builds and large reports stay outside Git.
 
-The explicit simulated-flight test is separate from unit discovery:
+An application-only bootstrap (`./scripts/bootstrap.sh`) can run the UI without Gazebo. `./scripts/run_sim.sh --sitl-only` is a separate internal-physics test profile with no onboard video; it is labeled explicitly and does not establish rendered acceptance.
 
-```bash
-# Start SITL and connect the SIM profile first. Requires the vehicle disarmed.
-.venv/bin/python tests/sitl/flight_check.py
-```
+## Documentation
 
-This command actually arms and flies the isolated local SITL. It refuses other application URLs/environments and does not run against hardware. Its local report distinguishes internal physics from A02. Additional real mission and receiver tests are documented in [validation](docs/VALIDATION.md).
-
-## Project documentation
-
+- [User Guide](docs/USER_GUIDE.md)
 - [Architecture and process ownership](docs/ARCHITECTURE.md)
-- [CameraDrone reuse, pinned SHA and patch](docs/CAMERADRONE_INTEGRATION.md)
-- [API and schemas](docs/API.md), [OpenAPI](docs/openapi.json)
+- [CameraDrone integration and reproducible patch](docs/CAMERADRONE_INTEGRATION.md)
+- [API](docs/API.md) and [OpenAPI](docs/openapi.json)
+- [Simulation and coordinate frames](docs/SIMULATION.md)
 - [Failsafe matrix](docs/FAILSAFE_MATRIX.md)
-- [Simulation, sources and coordinate frames](docs/SIMULATION.md)
+- [Validation and results](docs/VALIDATION.md)
+- [Remaining acceptance work](docs/STATUS_CHECKLIST.md)
 - [Hardware migration](docs/HARDWARE_MIGRATION.md)
-- [Validation and remaining acceptance](docs/VALIDATION.md)
 - [Third-party notices](THIRD_PARTY.md)
 
-Runtime profiles, secrets, media, logs, SITL builds and large reports are excluded from Git. Private tokens are never exported to the browser. This implementation was AI-assisted; review and acceptance evidence are retained explicitly.
+All new application/source/documentation text is English. The original Russian specification is retained unchanged as project input. This implementation is AI-assisted; measured evidence and known limitations are recorded explicitly.

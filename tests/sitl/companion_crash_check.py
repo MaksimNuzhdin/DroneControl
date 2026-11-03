@@ -12,10 +12,13 @@ import time
 import uuid
 from pathlib import Path
 import requests
+from flight_lock import claim
+claim()
 from dronecontrol.domain import ROOT
 from dronecontrol.processes import ProcessGroup,identity
 
 parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--rendered',action='store_true',help='Require real Gazebo instead of internal physics')
 parser.add_argument('--output',type=Path,default=ROOT/'artifacts/sitl-companion-crash.json')
 args=parser.parse_args();BASE='http://127.0.0.1:8766';H={'X-Camera-Client':'1','X-DroneControl-Client':'1'}
 group=ProcessGroup(ROOT/'runtime/app');stopped=False;error=None;samples=[];started=time.monotonic()
@@ -44,7 +47,7 @@ try:
         time.sleep(.2);state=get('/api/v1/drone/state')
     records=group.status();companion=next(row for row in records if row['name']=='companion' and row['alive'])
     assert 'dronecontrol' in companion['argv'] and 'companion' in companion['argv']
-    sim=get('/api/v1/sim/status');assert sim['running'] and sim['scenario']['sitl_only'] is True
+    sim=get('/api/v1/sim/status');assert sim['running'] and sim['scenario']['sitl_only'] is (not args.rendered)
     post('/api/v1/sim/rc',dict(roll=1500,pitch=1500,throttle=1500,yaw=1500,mode_pwm=1500,enabled=False))
     command('guided');command('arm');command('takeoff',altitude_m=10)
     assert get('/api/v1/sim/rc')['observed_armed'] is True
@@ -73,6 +76,6 @@ finally:
                 break
             except requests.RequestException:time.sleep(.1)
     result=dict(result='FAIL' if error else 'PASS',reason=error,elapsed_s=time.monotonic()-started,samples=samples,
-                profile='Real pinned SITL; FC observed through independent receiver; no GCS heartbeat from observer',hardware='NOT RUN')
+                profile='Real pinned SITL; FC observed through independent receiver; no GCS heartbeat from observer',scene=sim['scenario'] if 'sim' in globals() else None,hardware='NOT RUN')
     args.output.parent.mkdir(parents=True,exist_ok=True);args.output.write_text(json.dumps(result,indent=2));print(json.dumps({k:v for k,v in result.items() if k!='samples'},indent=2))
 if error:raise SystemExit(1)

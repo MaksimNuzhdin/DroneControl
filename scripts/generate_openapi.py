@@ -12,7 +12,7 @@ schemas={
  'Point':{'type':'object','additionalProperties':False,'required':['east_m','north_m','altitude_m'],'properties':{k:number for k in ('east_m','north_m','altitude_m')}},
  'Command':{'type':'object','additionalProperties':False,'required':['action','request_id'],'properties':{'action':{'enum':['guided','arm','takeoff','hold','land','rtl','disarm']},'request_id':{'type':'string','minLength':1,'maxLength':80},'confirmed':{'type':'boolean'},'altitude_m':number}},
  'TaskStart':{'type':'object','additionalProperties':False,'required':['kind','request_id','confirmed'],'properties':{'kind':{'enum':['takeoff_hold','goto','mission','land','return_land','follow','precision_land']},'request_id':{'type':'string'},'confirmed':{'const':True},**{k:number for k in ('altitude_m','east_m','north_m','distance_m','marker_size_m')},'marker_id':{'type':'integer','minimum':0,'maximum':49}}},
- 'Profile':{'type':'object','additionalProperties':False,'required':list(profile),'properties':{k:({'const':1} if k=='version' else {'enum':['SIM','HW']} if k=='environment' else {'type':'boolean'} if isinstance(v,bool) else {'type':'integer'} if isinstance(v,int) else {'type':'number'} if isinstance(v,float) else {'type':'object'} if isinstance(v,dict) else {'type':'string'}) for k,v in profile.items()},'example':profile},
+ 'Profile':{'type':'object','additionalProperties':False,'required':[k for k in profile if k!='precision_landing'],'properties':{k:({'const':1} if k=='version' else {'enum':['SIM','HW']} if k=='environment' else {'type':'boolean'} if isinstance(v,bool) else {'type':'integer'} if isinstance(v,int) else {'type':'number'} if isinstance(v,float) else {'type':'object'} if isinstance(v,dict) else {'type':'string'}) for k,v in profile.items()},'example':profile},
 }
 schemas['Profile']['properties']['camera_endpoint']={'type':'string','format':'uri','description':'Plain private HTTP(S) endpoint without credentials, paths, query or fragment'}
 profile_props=schemas['Profile']['properties']
@@ -34,6 +34,8 @@ profile_props['camera']={'type':'object','additionalProperties':False,'required'
     'width':{'type':'integer','minimum':320,'maximum':1920},'height':{'type':'integer','minimum':240,'maximum':1080},'hfov_rad':{'type':'number','minimum':.3,'maximum':2.5},'calibrated':{'type':'boolean'},
     'distortion':{'type':'array','minItems':5,'maxItems':5,'items':{'type':'number','minimum':-10,'maximum':10}},
     'body_from_optical':{'type':'array','minItems':3,'maxItems':3,'description':'Right-handed orthonormal camera-optical to body-FRD rotation; checked at runtime','items':{'type':'array','minItems':3,'maxItems':3,'items':{'type':'number','minimum':-1,'maximum':1}}}}}
+profile_props['camera']['properties']['hfov_by_camera']={'type':'object','additionalProperties':False,'required':['front','down'],'properties':{name:{'type':'number','minimum':.3,'maximum':2.5} for name in ('front','down')}}
+profile_props['camera']['properties']['body_offsets_m']={'type':'object','additionalProperties':False,'required':['front','down'],'properties':{name:{'type':'array','minItems':3,'maxItems':3,'items':{'type':'number','minimum':-2,'maximum':2}} for name in ('front','down')}}
 schemas['Profile']['allOf']=[{'if':{'properties':{'environment':{'const':'HW'}}},'then':{'properties':{'camera_source':{'const':'pi'}}}}]
 schemas['Profile']['description']='Versioned vehicle profile. System IDs must differ. Contextual endpoint, envelope and rotation constraints are also checked by the runtime.'
 schemas['Command']['allOf']=[{'if':{'properties':{'action':{'enum':['arm','guided','takeoff']}}},'then':{'required':['confirmed'],'properties':{'confirmed':{'const':True}}}},{'if':{'properties':{'action':{'const':'takeoff'}}},'then':{'required':['altitude_m']}}]
@@ -68,13 +70,14 @@ for action in ('pause','resume','cancel'):route('/api/v1/tasks/'+action,'post',a
 route('/api/v1/tasks/track','post','Select ROI without flight authority',obj(['roi'],{'roi':{'type':['object','null']}}))
 for action in ('validate','upload'):route('/api/v1/tasks/mission/'+action,'post',action+' bounded ENU mission',obj(['points'],{'points':{'type':'array','minItems':1,'maxItems':50,'items':{'$ref':'#/components/schemas/Point'}}}),'202' if action=='upload' else '200')
 route('/api/v1/tasks/follow/configure','post','Configure marker and require reacquisition',obj(['marker_id','marker_size_m','distance_m'],{'marker_id':{'type':'integer'},'marker_size_m':number,'distance_m':number}))
+route('/api/v1/tasks/landing/commission','post','Read back reviewed SIM PLND settings while disarmed',obj(['confirmed'],{'confirmed':{'const':True}}))
 route('/api/v1/sim/status','get','Owned simulator and camera state')
 route('/api/v1/sim/start','post','Start isolated SIM process group',obj(['world'],{'world':{'enum':['field','urban','landing']},'seed':{'type':'integer'},'headless':{'type':'boolean'},'sitl_only':{'type':'boolean'}}),'202')
 for action in ('stop','pause','resume','reset'):route('/api/v1/sim/'+action,'post',action+' simulation and revoke authority',{'type':'object'})
 route('/api/v1/sim/camera','post','Switch onboard camera',obj(['camera_id'],{'camera_id':{'enum':['front','down']}}))
-route('/api/v1/sim/fault','post','Inject supported reversible video freeze',obj(['kind','enabled'],{'kind':{'const':'video_freeze'},'enabled':{'type':'boolean'}}))
+route('/api/v1/sim/fault','post','Inject a whitelisted isolated SIM fault; sensor, link and storage faults require confirmed=true',obj(['kind','enabled'],{'kind':{'enum':['video_freeze','gps_loss','gps_glitch','low_battery','mavlink_blackout','journal_full','recorder_full']},'enabled':{'type':'boolean'},'confirmed':{'type':'boolean'}}))
 route('/api/v1/sim/rc','get','Independent virtual receiver status')
 route('/api/v1/sim/rc','post','Virtual receiver input, 300 ms TTL',obj(['roll','pitch','throttle','yaw','mode_pwm','enabled'],{**{k:{'type':'integer','minimum':1000,'maximum':2000} for k in ('roll','pitch','throttle','yaw','mode_pwm')},'enabled':{'type':'boolean'}}))
-spec={'openapi':'3.1.0','info':{'title':'DroneControl local API','version':'0.1.0','description':'Asynchronous command IDs do not imply observed flight completion. Precision landing is currently inhibited pending commissioning.'},'servers':[{'url':'http://127.0.0.1:8766'}],'paths':paths,'components':{'schemas':schemas}}
+spec={'openapi':'3.1.0','info':{'title':'DroneControl local API','version':'0.1.0','description':'Asynchronous command IDs do not imply observed flight completion. Precision landing is experimental SIM-only and requires explicit parameter readback and a fresh calibrated down-camera pose.'},'servers':[{'url':'http://127.0.0.1:8766'}],'paths':paths,'components':{'schemas':schemas}}
 (ROOT/'docs/openapi.json').write_text(json.dumps(spec,indent=2)+'\n')
 print('Generated',len(paths),'explicit API paths')

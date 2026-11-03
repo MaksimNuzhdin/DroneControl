@@ -11,11 +11,23 @@ sudo apt-get install -y python3-venv python3-dev build-essential cmake git pkg-c
   gstreamer1.0-tools gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
   gstreamer1.0-plugins-ugly gstreamer1.0-libav libopencv-dev rapidjson-dev libgstreamer1.0-dev \
   libgstreamer-plugins-base1.0-dev mesa-utils libegl1-mesa-dev
-# Follow the official OSRF repository installation if Gazebo packages are unavailable.
+# Official instructions: https://gazebosim.org/docs/harmonic/install_ubuntu/
 if ! apt-cache show gz-harmonic >/dev/null 2>&1; then
-  echo 'Add the official Gazebo stable apt repository first:' >&2
-  echo 'https://gazebosim.org/docs/harmonic/install_ubuntu/' >&2
-  echo 'Then install: gz-harmonic libgz-sim8-dev python3-gz-transport13 python3-gz-msgs10' >&2
-  exit 2
+  echo 'Adding the official Gazebo stable apt repository.'
+  gazebo_repo_tmp=$(mktemp -d)
+  trap 'rm -rf -- "$gazebo_repo_tmp"' EXIT
+  curl --fail --show-error --silent --location \
+    https://packages.osrfoundation.org/gazebo.gpg \
+    --output "$gazebo_repo_tmp/gazebo.gpg"
+  gpg --no-options --homedir "$gazebo_repo_tmp" --batch --show-keys \
+    "$gazebo_repo_tmp/gazebo.gpg" >/dev/null
+  sudo install -m 0644 "$gazebo_repo_tmp/gazebo.gpg" \
+    /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
+  printf 'deb [arch=%s signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] https://packages.osrfoundation.org/gazebo/ubuntu-stable %s main\n' \
+    "$(dpkg --print-architecture)" "$VERSION_CODENAME" \
+    > "$gazebo_repo_tmp/gazebo-stable.list"
+  sudo install -m 0644 "$gazebo_repo_tmp/gazebo-stable.list" \
+    /etc/apt/sources.list.d/gazebo-stable.list
+  sudo apt-get update
 fi
 sudo apt-get install -y gz-harmonic libgz-sim8-dev python3-gz-transport13 python3-gz-msgs10

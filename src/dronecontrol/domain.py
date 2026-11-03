@@ -62,10 +62,21 @@ def body_from_camera(vector, rotation):
 def validate_profile(value):
     fields(value, ('version', 'id', 'name', 'environment', 'endpoint', 'baudrate', 'vehicle_sysid', 'vehicle_compid',
                    'source_sysid', 'source_compid', 'camera_source', 'camera_id', 'origin', 'limits', 'camera',
-                   'lease_ttl_s', 'telemetry_timeout_s', 'frame_timeout_s'),('camera_endpoint',))
+                   'lease_ttl_s', 'telemetry_timeout_s', 'frame_timeout_s'),('camera_endpoint','precision_landing'))
     integer(value['version'],'version',1,1)
     if value['version'] != 1 or value['environment'] not in ('SIM', 'HW'):
         raise ValueError('Expected profile version 1 and SIM or HW environment')
+    if 'precision_landing' in value:
+        if value['environment']!='SIM':
+            raise ValueError('The experimental precision landing profile is SIM-only')
+        landing=fields(value['precision_landing'],('parameters','final_descent_range_m'))
+        expected=json.loads((ROOT/'configs/sim.json').read_text())['precision_landing']
+        fields(landing['parameters'],tuple(expected['parameters']))
+        for name,required in expected['parameters'].items():
+            number(landing['parameters'][name],name,required,required)
+        number(landing['final_descent_range_m'],'final_descent_range_m',2,2)
+        if landing!=expected:
+            raise ValueError('Use the reviewed SIM precision landing parameter and loss policy profile')
     if not isinstance(value['id'], str) or not re.fullmatch(r'[a-z0-9-]{1,64}', value['id']):
         raise ValueError('Profile id must contain lowercase letters, digits or hyphens')
     if not isinstance(value['name'], str) or not 1 <= len(value['name']) <= 80:
@@ -123,7 +134,16 @@ def validate_profile(value):
     for key, low, high in [('lease_ttl_s', .1, .5), ('telemetry_timeout_s', .5, 5), ('frame_timeout_s', .1, .5)]:
         number(value[key], key, low, high)
     camera = value['camera']
-    fields(camera, ('width', 'height', 'hfov_rad', 'calibrated', 'distortion', 'body_from_optical'))
+    fields(camera, ('width', 'height', 'hfov_rad', 'calibrated', 'distortion', 'body_from_optical'),('body_offsets_m','hfov_by_camera'))
+    if 'hfov_by_camera' in camera:
+        fields(camera['hfov_by_camera'],('front','down'))
+        for hfov_value in camera['hfov_by_camera'].values():number(hfov_value,'Camera HFOV',.3,2.5)
+    if 'body_offsets_m' in camera:
+        fields(camera['body_offsets_m'],('front','down'))
+        for vector in camera['body_offsets_m'].values():
+            if not isinstance(vector,list) or len(vector)!=3:
+                raise ValueError('Camera body offsets must contain three coordinates')
+            for entry in vector:number(entry,'camera body offset',-2,2)
     integer(camera['width'], 'width', 320, 1920)
     integer(camera['height'], 'height', 240, 1080)
     number(camera['hfov_rad'], 'HFOV', .3, 2.5)

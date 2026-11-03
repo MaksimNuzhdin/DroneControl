@@ -63,3 +63,23 @@ Errors are JSON `{error:...}`: 400 schema/type/range errors, 401 private compani
 This example moves forward. The UI maps the user's right-stick ↑ to `forward=1`, W to `down=-1`, A to `right=-1`, and ← to `yaw_rate=-1`. Server limits convert normalized intentions into bounded SI velocities.
 
 The compatible CameraDrone API remains under its existing `/api/...` paths and `/stream.mjpg`; it has explicit proxy routes and does not catch all `/api/v1` paths. `X-Camera-Frame` on JPEG responses describes the encoded preview's frame identity and timestamp domains. `/api/clock` retains upstream process clocks and must not be interpreted as Gazebo simulation time.
+
+## Experimental SIM precision landing
+
+`POST /api/v1/tasks/landing/commission` with `{"confirmed":true}` starts bounded, asynchronous readback of the reviewed `precision_landing.parameters` profile. It is accepted only on a connected, disarmed SIM vehicle without active authority/task. The endpoint does not write parameters; SITL boot defaults supply them. State is exposed as `landing_commission` in the drone snapshot: `unverified`, `reading`, `verified` or `failed`, with expected/observed values and a reason. Missing parameters exhaust four bounded request attempts. Every value must match; PLND_TYPE=3 (Gazebo truth backend) is rejected in favor of PLND_TYPE=1 (image-fed MAVLink).
+
+Connect/disconnect and simulation reset invalidate commissioning. Verified missions are also invalidated on transport changes/reset. The optional SIM precision profile is not accepted as a hardware profile.
+
+`POST /api/v1/tasks/start` with `kind:"precision_land"`, a unique `request_id` and `confirmed:true` requires airborne armed GUIDED, verified parameters and a fresh calibrated down-camera marker 42 pose. Phases are ACQUIRING, LANDING and FINAL_DESCENT. Target packets are emitted only for new validated frames. The FC owns descent; no competing application velocity packets are sent during this task.
+
+Sustained target loss above final descent pauses and requests BRAKE. Pause/cancel can abort precision LAND; command observation remains separate from task state. Centered final descent below the reviewed boundary requires a fresh downward range sensor. PLND_STRICT=0 keeps normal LAND/RTL available without a marker. The precise loss/abort behavior remains subject to rendered acceptance; this is not a hardware commissioning API.
+
+## Isolated SIM fault injection
+
+`POST /api/v1/sim/fault` accepts `kind`, boolean `enabled` and, for all faults other than `video_freeze`, `confirmed: true`. The selected profile must be SIM. Allowed kinds are `video_freeze`, `gps_loss`, `gps_glitch`, `low_battery`, `mavlink_blackout`, `journal_full` and `recorder_full`. Unknown parameters, arbitrary file paths and hardware fault writes are rejected.
+
+Sensor injection first reads and retains the FC's original value, then writes the whitelisted SIM parameter and explicitly reads it back. `/api/v1/drone/state` exposes `simulation_faults.exchange` and `active`; a successful HTTP submission does not mean verification or a failsafe response has occurred. Disabling restores the observed original value. A transport change cancels an outstanding exchange; a new SIM resets defaults. Inspect observed FC telemetry/mode separately.
+
+MAVLink blackout stops companion send/receive processing, including its GCS heartbeat. The separate virtual receiver can still observe the FC. Disabling blackout opens a fresh transport generation and does not restore authority or tasks. `journal_full` produces real OS ENOSPC using `/dev/full` in the background writer, without filling the disk. Disabling a failed journal creates a new journal session. `recorder_full` selects `/dev/full` as an encoder test sink; stop recording before changing this fault. Camera status exposes a persistent `recording_error`, while capture remains independent. Explicitly start a new recording after recovery.
+
+Video freeze stalls the native source without sending a stop notification to the companion. Visual flight must stop through its independent observation-age watchdog; unfreezing supplies fresh images without granting authority.

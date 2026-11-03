@@ -121,7 +121,7 @@ index 6103f6a..d06e966 100644
          # Check before changing local state; a failed switch must leave the current source intact.
          if mode=='replay':self.library.get(values.get('input_id'))
 diff --git a/camera_app/offline.py b/camera_app/offline.py
-index f153c2c..44eb2a6 100644
+index f153c2c..f85593f 100644
 --- a/camera_app/offline.py
 +++ b/camera_app/offline.py
 @@ -25,8 +25,13 @@ HARDWARE_SETTINGS={'AeEnable','ExposureTime','AnalogueGain','ExposureValue','Awb
@@ -148,7 +148,15 @@ index f153c2c..44eb2a6 100644
          self.analysis={};self.metadata={};self.ai_timestamp=0;self.analysis_frame_at=0
          self.last_frame_at=0;self.preview_sequence=0;self.stream_clients=0
          self.capture_times=collections.deque(maxlen=120)
-@@ -80,7 +85,7 @@ class OfflineCamera:
+@@ -58,6 +63,7 @@ class OfflineCamera:
+         self.events=collections.deque(maxlen=50)
+         self.started=time.monotonic();self.source_started=self.started
+         self.recording=None;self.recorder=None;self.metadata_file=None
++        self.recorder_factory=HostRecorder;self.recording_error=None
+         self._wake=threading.Event()
+         self.qr_image=None
+         if hasattr(cv2,'QRCodeEncoder_create'):
+@@ -80,7 +86,7 @@ class OfflineCamera:
              self._wake.set()
  
      def switch(self,kind,input_id=None):
@@ -157,7 +165,7 @@ index f153c2c..44eb2a6 100644
              raise ValueError('Unknown offline source')
          path=entry=None
          if kind=='replay':path,entry=self.library.get(input_id)
-@@ -97,7 +102,8 @@ class OfflineCamera:
+@@ -97,7 +103,8 @@ class OfflineCamera:
                  if self.video:self.video.release()
                  self.video=candidate;self.image=image;self.input_path=path
                  self.source=({'kind':'simulator','name':'Synthetic test camera'} if kind=='simulator' else
@@ -167,7 +175,7 @@ index f153c2c..44eb2a6 100644
                  self.last_input=None;self.phase=0;self.source_index=0;self.position_s=0;self.loops=0
                  self.paused=False;self.source_started=time.monotonic();self.source_generation+=1
                  self.frame=self.jpeg=self.analysis_frame=None;self.analysis={}
-@@ -148,6 +154,8 @@ class OfflineCamera:
+@@ -148,6 +155,8 @@ class OfflineCamera:
          return frame
  
      def read_source(self):
@@ -176,7 +184,7 @@ index f153c2c..44eb2a6 100644
          if self.source['kind']=='simulator':
              self.source_index+=1
              return self.synthetic(time.monotonic()-self.source_started)
-@@ -192,18 +200,24 @@ class OfflineCamera:
+@@ -192,30 +201,44 @@ class OfflineCamera:
                  self._wake.wait(.5);self._wake.clear();deadline=time.monotonic();continue
              try:
                  with self.lock:
@@ -204,8 +212,24 @@ index f153c2c..44eb2a6 100644
 +                            self.jpeg=jpeg.tobytes();self.jpeg_metadata=dict(self.metadata,source_generation=self.source_generation);self.preview_sequence+=1;self.preview_times.append(now)
                              self.condition.notify_all();last_preview=now
                      if self.recorder:
-                         self.recorder.submit(frame)
-@@ -216,6 +230,8 @@ class OfflineCamera:
+-                        self.recorder.submit(frame)
+-                        if now-self.recording['last_metadata']>=1:
+-                            self.recording['last_metadata']=now
+-                            self.metadata_file.write(json.dumps(dict(type='frame',metadata=self.metadata))+'\n');self.metadata_file.flush()
+-                            if shutil.disk_usage(self.data).free<256*1024*1024:self._stop_recording()
++                        try:
++                            self.recorder.submit(frame)
++                            if now-self.recording['last_metadata']>=1:
++                                self.recording['last_metadata']=now
++                                self.metadata_file.write(json.dumps(dict(type='frame',metadata=self.metadata))+'\n');self.metadata_file.flush()
++                                if shutil.disk_usage(self.data).free<256*1024*1024:self._stop_recording()
++                        except (OSError,RuntimeError) as exc:
++                            self.recording_error=str(exc)
++                            try:self._stop_recording()
++                            except Exception:LOG.exception('Failed encoder cleanup')
++                            self.event('Local recording failed: '+self.recording_error)
+                     self.status='running';self.error=None
+                     fps=self.settings['fps']
                  deadline+=1/fps
                  if deadline<time.monotonic()-.2:deadline=time.monotonic()
                  self._wake.wait(max(0,deadline-time.monotonic()));self._wake.clear()
@@ -214,7 +238,7 @@ index f153c2c..44eb2a6 100644
              except Exception as exc:
                  LOG.exception('Offline capture failed')
                  with self.lock:
-@@ -243,6 +259,8 @@ class OfflineCamera:
+@@ -243,6 +266,8 @@ class OfflineCamera:
  
      def submit(self,action,values=None):
          with self.lock:
@@ -223,7 +247,7 @@ index f153c2c..44eb2a6 100644
              if action=='settings':
                  validate_settings(values)
                  changed={k for k,v in values.items() if v!=self.settings[k]}
-@@ -255,7 +273,9 @@ class OfflineCamera:
+@@ -255,7 +280,9 @@ class OfflineCamera:
                      raise ValueError('Stop recording before changing capture format or bitrate')
                  self.settings=candidate;atomic_json(self.settings_path,self.settings)
                  if changed&{'width','height','zoom','rotation'}:
@@ -234,3 +258,67 @@ index f153c2c..44eb2a6 100644
                  self._wake.set();self.event('Software image settings updated')
                  return dict(self.settings)
              if action in ('autofocus','snapshot_full'):
+@@ -276,7 +303,8 @@ class OfflineCamera:
+             if action=='record_start':
+                 if self.recording:raise ValueError('Recording is already active')
+                 self.check_storage();name=self.filename('video','.mp4')
+-                self.recorder=HostRecorder(self.data/name,self.settings['width'],self.settings['height'],self.settings['fps'],self.settings['record_bitrate'])
++                self.recording_error=None
++                self.recorder=self.recorder_factory(self.data/name,self.settings['width'],self.settings['height'],self.settings['fps'],self.settings['record_bitrate'])
+                 self.recording=dict(name=name,started=time.monotonic(),last_metadata=0)
+                 self.metadata_file=(self.data/Path(name).with_suffix('.jsonl')).open('w')
+                 self.metadata_file.write(json.dumps(dict(type='header',hardware=False,source=self.source,settings=self.settings,codec='H264 / GStreamer x264'))+'\n')
+@@ -290,6 +318,9 @@ class OfflineCamera:
+         self.recorder=None;self.recording=None
+         try:
+             recorder.stop()
++        except (OSError,RuntimeError) as exc:
++            self.recording_error=str(exc)
++            raise
+         finally:
+             self.metadata_file.close();self.metadata_file=None
+         self.event('Offline recording saved: '+name)
+@@ -314,7 +345,7 @@ class OfflineCamera:
+                 path=self.data/self.recording['name']
+                 recording=dict(name=path.name,seconds=round(now-self.recording['started'],1),bytes=path.stat().st_size if path.exists() else 0,
+                                dropped_frames=self.recorder.dropped,encoded_frames=self.recorder.frames)
+-            result=dict(status=self.status,error=self.error,settings=copy.deepcopy(self.settings),metadata=dict(self.metadata),
++            result=dict(status=self.status,error=self.error,recording_error=self.recording_error,settings=copy.deepcopy(self.settings),metadata=dict(self.metadata),
+                 controls={k:[*RANGES.get(k,(0,1)),self.settings[k]] for k in SOFTWARE_SETTINGS},
+                 supported_settings=sorted(SOFTWARE_SETTINGS),properties={'Model':'Software test source'},
+                 capture_fps=self.rate(self.capture_times),preview_fps=self.rate(self.preview_times),
+diff --git a/camera_app/recording.py b/camera_app/recording.py
+index 26e7f4e..9eaba84 100644
+--- a/camera_app/recording.py
++++ b/camera_app/recording.py
+@@ -6,7 +6,7 @@ import threading
+ 
+ 
+ class HostRecorder:
+-    def __init__(self, path, width, height, fps, bitrate):
++    def __init__(self, path, width, height, fps, bitrate, sink_path=None):
+         if not shutil.which('gst-launch-1.0'):
+             raise RuntimeError('GStreamer is required for local H.264 recording')
+         self.path = path
+@@ -20,7 +20,7 @@ class HostRecorder:
+                    'rawvideoparse',f'width={width}',f'height={height}','format=bgr',f'framerate={fps}/1','!',
+                    'videoconvert','!','video/x-raw,format=I420','!','x264enc','tune=zerolatency','speed-preset=ultrafast',
+                    f'bitrate={int(bitrate/1000)}',f'key-int-max={fps}','!',
+-                   'h264parse','!','mp4mux','faststart=true','!', 'filesink',f'location={path}']
++                   'h264parse','!','mp4mux','faststart=true','!', 'filesink',f'location={sink_path or path}']
+         self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=self.log)
+         self.thread = threading.Thread(target=self._write,daemon=True,name='local-encoder')
+         self.thread.start()
+@@ -54,8 +54,10 @@ class HostRecorder:
+             return
+         self.closed = True
+         try:
+-            self.queue.put(None,timeout=3)
+-            self.thread.join(timeout=5)
++            if self.thread.is_alive() and not self.error:
++                self.queue.put(None,timeout=3)
++            if self.thread.is_alive():
++                self.thread.join(timeout=5)
+             if self.thread.is_alive():
+                 raise RuntimeError('Local encoder did not finish')
+             self.process.wait(timeout=10)

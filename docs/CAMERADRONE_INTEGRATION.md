@@ -12,10 +12,10 @@ The neighboring CameraDrone workspace and its running service are preserved. Thi
 | `camera_api.py` | Reused with a small extension | Existing token contract and actions; adds `X-Camera-Frame` for metadata corresponding to the encoded JPEG |
 | `backend.py` | Reused unchanged for future Pi operation | Lazy physical-engine import; never imported for SIM startup |
 | `engine.py` | Reused unchanged for Pi | Sole physical CSI camera owner; physical tests are not run here |
-| `offline.py` | Extended | Accepts a duck-typed external source while preserving synthetic/replay; unavailable sources yield no new capture; preview metadata and geometry invalidation |
+| `offline.py` | Extended | Accepts a duck-typed external source while preserving synthetic/replay; unavailable sources yield no new capture; preview metadata, geometry invalidation and isolated recorder errors |
 | `vision.py` | Reused unchanged | CPU analysis and manual ROI template tracker in both camera and companion; known-size marker estimator is a separate DroneControl component |
 | `configuration.py` | Reused unchanged | Camera settings validation and capability filtering |
-| `recording.py` | Reused unchanged | Bounded host H.264 encoder queue and finalized MP4 lifecycle |
+| `recording.py` | Extended | Bounded host H.264 queue/finalized MP4; failed-writer shutdown and an optional isolated test sink |
 | `storage.py` | Reused unchanged | Atomic state, local input library and filename restrictions |
 | `encoded_outputs.py`, `rtp.py` | Reused unchanged when Pi is explicitly selected | One physical encoder with recording/RTP fanout; not misrepresented as Gazebo transport |
 | `airlink/` | Preserved, no real RF execution | Existing profiles, diagnostics and synthetic loopback regression |
@@ -47,3 +47,5 @@ Host writes retain `X-Camera-Client: 1`. DroneControl additionally verifies Orig
 The unchanged pinned offline suite passed **19 tests** before the patch and **19 tests** after it, including real localhost GStreamer H.264/RTP decode, snapshot/MP4/sidecars, replay, presets, controls and lazy hardware imports. The project integration suite additionally checks external-frame stalls, JPEG identity, geometry invalidation, HTTP responsiveness and proxy token isolation. See `docs/VALIDATION.md` and local logs in `artifacts/`.
 
 Physical Pi, actual Ethernet/RF and power-loss behavior are **NOT RUN** for DroneControl. Historical upstream results do not become DroneControl results.
+
+Real Gazebo recordings were fully decoded as part of validation. The SIM recorder fault uses an optional `/dev/full` sink and verifies visible encoder failure, continued fresh capture/flight heartbeat, and successful subsequent recording. This does not fill or erase the user disk.

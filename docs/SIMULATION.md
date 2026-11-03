@@ -2,11 +2,11 @@
 
 ## Profiles and preparation
 
-The primary target is Gazebo Harmonic (gz-sim8 / transport13 / msgs10), pinned ArduCopter 4.6.3 and the official pinned `ardupilot_gazebo` plugin. `dependencies.lock.json` fixes source revisions. This combination is a candidate until actual renderer/physics acceptance succeeds; upstream compatibility documentation is not a local test result.
+The primary target is Gazebo Harmonic (gz-sim8 / transport13 / msgs10), pinned ArduCopter 4.6.3 and the official pinned `ardupilot_gazebo` plugin. `dependencies.lock.json` fixes source revisions. This combination has now completed actual Gazebo flight and waypoint trials on the reference host; individual acceptance gates remain separately tracked.
 
-The baseline host has a GPU render device, but the sandbox initially hides it. Host-level inspection confirms `/dev/dri/renderD128`. Gazebo, CMake and a renderer probe tool are absent. Installing system packages requires an interactive sudo password; the agent cannot provide it. No GPU performance or successful EGL context is claimed.
+The reference host is Ubuntu 22.04 with Intel i7-8700 and UHD Graphics 630. Gazebo sim 8.15.0, transport 13.6.0, msgs 10.4.0 and CMake 3.22.1 are installed. The pinned plugin builds successfully. Both GLX and Gazebo's EGL/Ogre2 log confirm the Intel hardware renderer. The initial absence of system dependencies has been resolved; performance is measured separately rather than inferred from device presence.
 
-Run system installation separately with `scripts/install_system.sh`, follow the official Gazebo repository instructions if requested, then `scripts/bootstrap.sh --simulation`. The Python environment includes system site packages to expose apt-installed native Gazebo bindings; application dependency versions are installed in the virtualenv. Ordinary startup never installs packages or changes the host's network configuration.
+Run system installation separately with `scripts/install_system.sh`, which adds the official apt repository when necessary, then `scripts/bootstrap.sh --simulation`. The Python environment includes system site packages to expose apt-installed native Gazebo bindings; application dependency versions are installed in the virtualenv. Project launch/bootstrap scripts set PYTHONNOUSERSITE=1 so unrelated user packages cannot shadow system protobuf. Gazebo Python imports are checked by doctor. Ordinary startup never installs packages or changes the host's network configuration.
 
 The reference coordinates are latitude -35.363261°, longitude 149.165230°, AMSL 584 m, world ENU. SITL home and world spherical coordinates match. Internal data use meters, seconds and radians. The local map uses ENU, MAVLink local positions use NED, velocity intentions use body FRD, and camera observations use calibrated optical axes plus an explicit rotation into body FRD. User-visible heights are relative home unless labeled AMSL.
 
@@ -14,15 +14,15 @@ The reference coordinates are latitude -35.363261°, longitude 149.165230°, AMS
 
 | World | Contents | Acceptance |
 | --- | --- | --- |
-| FIELD | Textured ground, marked road, local trees, scale references, launch pad, calibrated visual target | XML parsed; actual Gazebo launch NOT RUN |
+| FIELD | Textured ground, marked road, local trees, scale references, launch pad, calibrated visual target | Real rendered flight and mission trials PASS; performance/failure gates separate |
 | URBAN | Buildings with collision geometry/contact sensors, sidewalks, road, parked-car boxes, textured surfaces, target corridor | XML parsed; rendering and target occlusion NOT RUN |
 | LANDING | 1 m black-border ArUco 42 with a surrounding quiet zone, pad, textured surroundings and obstacles outside the landing corridor | XML parsed; landing repeatability NOT RUN |
 
-`simulation/models/dronecontrol_iris` extends the official pinned Iris model with two rigidly mounted onboard sensors. Both use 1280×720 at nominal 30 FPS, HFOV 60°. Front and down cameras publish `/dronecontrol/camera/front` and `/dronecontrol/camera/down`. An external overview camera does not replace these feeds. The down optical/body transform is documented in the estimator. The default profile's `calibrated` flag remains false until the rendered model is actually verified.
+`simulation/models/dronecontrol_iris` extends the official pinned Iris model with two rigidly mounted onboard sensors. Both use 1280×720 at nominal 30 FPS; front HFOV is 60° and downward HFOV is 90°. The wider nadir lens keeps the landing board in view during FC lateral corrections. Front and down cameras publish `/dronecontrol/camera/front` and `/dronecontrol/camera/down`. An external overview camera does not replace these feeds. The down optical/body transform is documented in the estimator. The generated SIM model now uses a calibrated pinhole profile matching its rendered dimensions, per-camera HFOV and zero distortion. Real down-camera ArUco detections have been observed. Image geometry changes still invalidate calibration; the hardware template remains separately calibrated.
 
 Textures and marker images are generated by `scripts/generate_worlds.py` with seed 7. Their SHA-256 hashes are recorded in `simulation/assets/manifest.json`. Assets are local and require no Fuel server or Internet at runtime. World XML parsing does not establish SDF semantic validity, renderer compatibility, camera attachment, collision behavior or flight dynamics.
 
-The follow target is a known-size vertical fiducial, suspended at the demo flight height. `simulation/target_driver.py` moves this visual model through the Gazebo pose service at 5 Hz, nominal 0.75 m/s, with deterministic seed/phase and end reversals. It is a controlled CV stimulus, **not a dynamic car collision model**. Ground-truth pose logs are written only under the simulation runtime directory. Flight/vision code has no path or import giving it these coordinates. The complete 60-second metric evaluator across three seeds has not been executed.
+The follow target is a known-size vertical fiducial, suspended at the demo flight height. `simulation/target_driver.py` moves this visual model through the Gazebo pose service at 5 Hz, nominal 0.75 m/s, with deterministic seed/phase and end reversals. The driver uses a persistent native transport node and simulation-clock motion; it pauses with the world. It is a controlled CV stimulus, **not a dynamic car collision model**. Ground-truth pose logs are written only under the simulation runtime directory. Flight/vision code has no path or import giving it these coordinates. The complete 60-second metric evaluator across three seeds has not been executed.
 
 ## Runtime and ownership
 
@@ -35,9 +35,9 @@ The follow target is a known-size vertical fiducial, suspended at the demo fligh
 
 Stop the current world before starting another. The UI rejects scene changes with active command authority/tasks. World controls revoke authority before pause, reset or resume. A resumed world does not resume an old task. Process records include PID and Linux start identity; stop signals only those recorded children. Logs and scenario state live under `runtime/sim`.
 
-`GZ_PARTITION=dronecontrol` is shared by simulator and camera adapter. Resource and system-plugin paths are assembled from the project and pinned dependency directories. SITL serial0 sends MAVLink to the companion on UDP 14550; serial1 sends to the separate virtual RC/diagnostic destination 14551. These are destinations, not competing binds. The simulator checks its own exclusive JSON/serial ports before launch.
+`GZ_PARTITION=dronecontrol` and `GZ_IP=127.0.0.1` are shared by simulator and camera adapter. Transport send/receive high-water marks are bounded at two. Resource and system-plugin paths are assembled from the project and pinned dependency directories. SITL serial0 sends MAVLink to the companion on UDP 14550; serial1 sends to the separate virtual RC/diagnostic destination 14551. These are destinations, not competing binds. The simulator checks its own exclusive JSON/serial ports before launch.
 
-The simulator currently reports process liveness as `running`, not full sensor/FC readiness. Use MAVLink health and the fresh image/frame counter to establish readiness. `real_time_factor` is unknown until a real Gazebo statistics collector is connected. Do not substitute wall-clock elapsed time for measured simulation factor.
+The simulator currently reports process liveness as `running`, not full sensor/FC readiness. Use MAVLink health and the fresh image/frame counter to establish readiness. `real_time_factor` comes from native world statistics through the isolated scenario driver; stale metrics are discarded and a new scenario clears the old metrics file. Do not substitute wall-clock elapsed time for measured simulation factor.
 
 ## Non-rendering validation
 
@@ -45,10 +45,25 @@ The simulator currently reports process liveness as `running`, not full sensor/F
 
 The pinned SIM parameter file includes arming checks, GCS/GUIDED timeouts, flight envelope, RC flight-mode slots and conservative speeds. It disables optional SITL OSD/LED windows to avoid an unrelated SFML context on a headless run. It does not bypass pre-arm checks. Every new SIM run uses a fresh parameter reset; this file is never applied to hardware.
 
-## Failure controls and remaining commissioning
+## Rendering profile and remaining commissioning
 
-The current API supplies video freeze, pause/reset and virtual RC. GPS/EKF, battery and companion-crash scenarios need the dedicated acceptance work described in `VALIDATION.md`; unimplemented fault types return an error instead of silently claiming injection. Contact topics are intended for the evaluator; merely defining a collision sensor is not a passed collision test.
+Both cameras retain 1280×720 at 30 Hz. The reference rendering profile disables 4x MSAA and shadows; occlusion still follows actual geometry. Physics uses a 1/700 s step paired with the explicitly configured 350 Hz ArduPilot loop, with stock gyro-rate checks enabled. An experimental 2.5 ms step was rejected by stock pre-arm gyro-rate checks and was reverted. Frame-rate/RTF thresholds were not lowered. OpenCV uses one worker thread per process to avoid oversubscription.
 
-Precision landing must verify the selected ArduPilot PLND parameter set, sensor pose, range validity and retry/abort policy against the pinned version before flight is enabled. Five landings, loss at different heights and manual abort remain mandatory. No unverified custom descent controller is substituted.
+The API supplies video freeze, pause/reset, virtual RC and explicitly confirmed whitelisted GPS/battery/link/storage fault controls. Sensor writes require original-value retention and readback. Acceptance records actual FC behavior separately from successful injection. Contact topics are intended for the evaluator; merely defining a collision sensor is not a passed collision test.
+
+Experimental SIM precision landing reads back every reviewed PLND parameter before granting task authority. The profile includes camera offsets, measured pipeline lag, and an official SITL downward analog sonar. LANDING_TARGET range comes from validated known-size image pose; the simulated range sensor gates centered final descent. Above 2 m, sustained target loss/cancel requests BRAKE; below 2 m centered final descent remains with the FC. PLND_STRICT=0 preserves ordinary LAND/RTL without a marker; a dead companion defers to FC landing/GCS failsafes. Reconnect/reset invalidates commissioning. Five landings, loss at different heights and manual abort remain mandatory. No unverified custom descent controller is substituted.
 
 Official references: [Gazebo installation](https://gazebosim.org/docs/harmonic/install_ubuntu/), [ArduPilot Gazebo integration](https://ardupilot.org/dev/docs/sitl-with-gazebo.html), [Guided commands](https://ardupilot.org/dev/docs/copter-commands-in-guided-mode.html), [Precision landing](https://ardupilot.org/copter/docs/precision-landing-and-loiter.html).
+
+## Current reference control profile
+
+The measured reference profile uses a 350 Hz ArduPilot scheduler with 700 Hz
+Gazebo physics/IMU. Both rates are explicit SIM settings, not changes to arming
+thresholds. The 2 m/s stop check passed at 1.88 s on this profile. Position gains
+and an 8-degree position-controller lean cap are SIM-only. The application
+companion retains its independent nominal 20 Hz loop.
+
+The FC's raw-sensor precision-landing estimator is selected for the external PnP measurements. Earlier Kalman-estimator runs exhibited growing lateral
+oscillations from a 1 m offset and were retained as failed artifacts. Changing a
+reviewed precision profile requires a disarmed profile save/reconnect and a fresh
+FC readback; it never silently carries commissioning into another configuration.

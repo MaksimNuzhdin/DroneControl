@@ -7,6 +7,7 @@ import platform
 import shutil
 import socket
 import subprocess
+import sys
 from pathlib import Path
 from .domain import ROOT
 
@@ -24,6 +25,11 @@ def report():
     add('CameraDrone',(ROOT/'third_party/CameraDrone/camera_app/host.py').is_file(),'Pinned SHA: 91151b2f19697fa2530e5819f53b52bb7f95db7a')
     add('CMake',bool(shutil.which('cmake')),'Required to build the pinned Gazebo plugin')
     add('Gazebo Harmonic',bool(shutil.which('gz')),'Requires gz-sim8, gz-transport13, gz-msgs10 and Python transport bindings')
+    bindings=subprocess.run([sys.executable,'-c',
+        'from gz.transport13 import Node; from gz.msgs10.image_pb2 import Image; print("Gazebo Python imports: OK")'],
+        capture_output=True,text=True,timeout=10)
+    add('Gazebo Python bindings',bindings.returncode==0,
+        (bindings.stdout if bindings.returncode==0 else bindings.stderr)[-2000:].strip())
     add('GPU device',Path('/dev/dri').exists(),'Device presence is not proof of a working renderer',required=False)
     renderer=shutil.which('glxinfo')
     probe=subprocess.run([renderer,'-B'],capture_output=True,text=True,timeout=5) if renderer else None

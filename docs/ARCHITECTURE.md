@@ -40,7 +40,15 @@ Replay endpoints read stored events and have no path to MAVLink submission. The 
 ## Decisions and limits
 
 - Flask and vanilla JavaScript preserve the established CameraDrone architecture and avoid an unnecessary frontend build chain.
-- Gazebo Harmonic and ArduCopter 4.6.3 are candidate pinned dependencies; rendered compatibility is not claimed until actual acceptance runs.
+- Gazebo Harmonic and ArduCopter 4.6.3 are pinned dependencies exercised by actual rendered flight and mission trials; acceptance results remain separate.
 - Native Gazebo Python transport preserves sensor timestamps without requiring ROS 2 or a second video stack.
 - Hardware camera controls remain in CameraDrone. A hardware camera token must be installed privately; no token is part of a profile export.
-- Precision landing remains inhibited until PLND settings, loss/abort policy and the selected rendered camera have been commissioned. The current UI states this limitation explicitly.
+- Precision landing is experimental and SIM-only. Each connection requires explicit reviewed PLND readback and fresh calibrated down-camera observations; repeatability/loss acceptance is tracked separately.
+
+## Commissioned SIM landing and fault evaluation
+
+SIM precision landing is opt-in. A bounded read-only parameter exchange verifies the reviewed FC PLND settings while disarmed. It does not reconfigure hardware or silently commission on startup. Fresh down-camera PnP observations are sent as MAVLink BODY_FRD LANDING_TARGET messages once per frame; FC LAND owns descent. Above the final boundary, sustained observation loss revokes the task and requests BRAKE when navigation permits. A centered final descent below 2 m uses a fresh FC downward range sensor. Reset/reconnect invalidates commissioning.
+
+The FC sensor-fault adapter only writes a fixed set of SIM parameters, retains observed originals and verifies writes/restoration by readback. MAVLink blackout, journal ENOSPC and recorder failure are isolated SIM controls. None is available on HW. Native contact/model pose subscriptions live in explicit test evaluators, never in the controller. The scenario target driver reads an evaluator-only trajectory file; image-based flight has no access to that file or truth log.
+
+The Flight Deck uses one pending JPEG request with a timeout, unique frame identities and decoded-image replacement. Displayed preview FPS and local preview receipt age are distinct from source FPS/capture time. Camera Studio retains its original MJPEG interface. Recording errors remain visible without turning a live camera source into a failed capture source.

@@ -20,22 +20,34 @@ from vision import Vision
 class MarkerEstimator:
     def __init__(self):
         dictionary = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50)
-        self.detector = cv2.aruco.ArucoDetector(dictionary,cv2.aruco.DetectorParameters())
+        parameters=cv2.aruco.DetectorParameters()
+        # The adaptive-threshold quad can include a dim quiet zone against sky.
+        # AprilTag corner extraction resolves the actual black marker border.
+        parameters.cornerRefinementMethod=cv2.aruco.CORNER_REFINE_APRILTAG
+        self.detector = cv2.aruco.ArucoDetector(dictionary,parameters)
+        downward_parameters=cv2.aruco.DetectorParameters()
+        downward_parameters.cornerRefinementMethod=cv2.aruco.CORNER_REFINE_SUBPIX
+        self.downward_detector=cv2.aruco.ArucoDetector(dictionary,downward_parameters)
 
     def estimate(self, image, camera, camera_id, marker_id, size_m):
         if not camera['calibrated']:
             return None
         height,width = image.shape[:2]
-        focal = width/(2*math.tan(camera['hfov_rad']/2))
+        hfov=camera.get('hfov_by_camera',{}).get(camera_id,camera['hfov_rad'])
+        focal = width/(2*math.tan(hfov/2))
         matrix = np.array([[focal,0,width/2],[0,focal,height/2],[0,0,1]],np.float64)
         corners,ids,_ = self.detector.detectMarkers(image)
+        # AprilTag quad extraction can miss a tilted board. The downward camera
+        # sees the dark ground rather than a bright sky / dim quiet-zone edge.
+        if camera_id=='down' and (ids is None or marker_id not in ids.flatten()):
+            corners,ids,_=self.downward_detector.detectMarkers(image)
         if ids is None or list(ids.flatten()).count(marker_id) != 1:
             return None
         index = list(ids.flatten()).index(marker_id)
         points = corners[index].reshape(4,2).astype(np.float64)
         half = size_m/2
         model = np.array([[-half,half,0],[half,half,0],[half,-half,0],[-half,-half,0]],np.float64)
-        ok,rvec,tvec = cv2.solvePnP(model,points,matrix,np.array(camera['distortion'],dtype=np.float64),flags=cv2.SOLVEPNP_IPPE_SQUARE)
+        ok,rvec,tvec = cv2.solvePnP(model,points,matrix,np.array(camera['distortion'],dtype=np.float64),flags=cv2.SOLVEPNP_ITERATIVE)
         if not ok or not np.isfinite(tvec).all() or not np.isfinite(rvec).all() or tvec[2,0] <= 0:
             return None
         projected,_ = cv2.projectPoints(model,rvec,tvec,matrix,np.array(camera['distortion'],dtype=np.float64))
@@ -49,15 +61,18 @@ class MarkerEstimator:
         return dict(marker_id=marker_id, body_frd_m=body,distance_m=distance,
                     uncertainty_m=distance*max(.02,2/side_px),reprojection_px=reprojection,
                     center_normalized=[float(points[:,0].mean()/width),float(points[:,1].mean()/height)],
+                    camera_offset_body_m=camera.get('body_offsets_m',{}).get(camera_id,[0,0,0]),
                     method='known-size ArUco / solvePnP', camera_id=camera_id)
 
 
 def follow_velocity(estimate, desired_distance, limits):
     forward,right,down = estimate['body_frd_m']
+    offset=estimate.get('camera_offset_body_m',[0,0,0])
+    forward,right,down=(value+shift for value,shift in zip((forward,right,down),offset))
     if not all(math.isfinite(v) for v in (forward,right,down,estimate['uncertainty_m'])) or forward <= 0 or estimate['uncertainty_m'] > 1:
         raise ValueError('Target range is not reliable')
     error = forward-desired_distance
-    speed = 0 if abs(error)<.3 else max(-limits['horizontal_mps'],min(limits['horizontal_mps'],error*.45))
+    speed = 0 if abs(error)<.3 else max(-limits['horizontal_mps'],min(limits['horizontal_mps'],error*.6))
     bearing = math.atan2(right,forward)
     yaw = 0 if abs(bearing)<.025 else max(-limits['yaw_radps'],min(limits['yaw_radps'],bearing*.8))
     # Altitude is maintained by the autopilot, never inferred from exact world pose.
@@ -67,6 +82,7 @@ def follow_velocity(estimate, desired_distance, limits):
 class VisionReader:
     """One bounded polling worker; blocking camera I/O never runs on flight tick."""
     def __init__(self, base_url, profile):
+        cv2.setNumThreads(1)
         self.base_url,self.profile = base_url,profile
         self.lock = threading.RLock()
         self.vision = Vision(ROOT/'third_party/CameraDrone/camera_app/models')
@@ -76,6 +92,7 @@ class VisionReader:
         self.frame = None
         self.status = dict(state='unavailable',error='No camera frame received',age_ms=None)
         self.last_key = None
+        self.config_generation = 0
         self.started = False
         self.active = True
         self.thread = threading.Thread(target=self._run,daemon=True,name='companion-vision')
@@ -89,6 +106,7 @@ class VisionReader:
     def configure_profile(self, profile):
         with self.lock:
             self.profile = profile
+            self.config_generation += 1
             self.last_key = None
             self.observation = None
             self.vision.reset_geometry()
@@ -102,6 +120,8 @@ class VisionReader:
         session = requests.Session()
         while self.active:
             began = time.monotonic()
+            with self.lock:
+                generation=self.config_generation
             try:
                 with session.get(self.base_url+'/api/frame.jpg',timeout=(.3,.4)) as response:
                     response.raise_for_status()
@@ -117,6 +137,8 @@ class VisionReader:
                     if not isinstance(receive,(float,int)) or receive > began+.1 or began-receive > self.profile['frame_timeout_s']:
                         raise ValueError('Frame is stale or its clock domain is not validated')
                     with self.lock:
+                        if generation!=self.config_generation:
+                            raise ValueError('Camera configuration changed; in-flight image discarded')
                         if key[0] != (self.last_key or (None,))[0] and self.last_key is not None:
                             self.vision.reset_geometry()
                         analysis = self.vision.process(cv2.resize(image,(640,360)))

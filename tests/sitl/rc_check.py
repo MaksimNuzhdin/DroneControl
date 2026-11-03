@@ -5,6 +5,8 @@ import time
 import uuid
 from pathlib import Path
 import requests
+from flight_lock import claim
+claim()
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output',type=Path,default=Path('artifacts/sitl-virtual-rc.json'))
@@ -69,6 +71,6 @@ except Exception as exc:
     except Exception:pass
 finally:
     result=dict(result='FAIL' if error else 'PASS',reason=error,elapsed_s=time.monotonic()-started,samples=samples,
-                physical_receiver='NOT RUN',profile='Real pinned ArduCopter internal physics, independent serial1 virtual receiver, no Gazebo')
+                physical_receiver='NOT RUN',profile='Real pinned ArduCopter, independent serial1 virtual receiver',scene=get('/api/v1/sim/status')['scenario'])
     args.output.parent.mkdir(parents=True,exist_ok=True);args.output.write_text(json.dumps(result,indent=2));print(json.dumps({k:v for k,v in result.items() if k!='samples'},indent=2))
 if error:raise SystemExit(1)

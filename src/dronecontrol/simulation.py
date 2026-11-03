@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 from .domain import ROOT, Conflict, integer
 from .processes import ProcessGroup, check_port
@@ -22,8 +23,16 @@ class SimulationController:
         processes=self.group.status()
         if not self.worker:
             processes+=ProcessGroup(self.directory/'children').status()
+        metrics={}
+        try:
+            metrics=json.loads((self.directory/'world-metrics.json').read_text())
+            if time.monotonic()-metrics.get('received_at',0)>2:
+                metrics={}
+        except (OSError,ValueError):
+            pass
         return dict(scenario=config,processes=processes,running=any(row['name']=='sitl' and row['alive'] for row in processes) and all(row['alive'] for row in processes),
-                    rendering_requested=bool(config and not config.get('sitl_only')),real_time_factor=None)
+                    rendering_requested=bool(config and not config.get('sitl_only')),
+                    real_time_factor=metrics.get('real_time_factor'),world_metrics=metrics)
 
     def launch_children(self,world='field',seed=7,headless=True,sitl_only=False):
         if world not in ('field','urban','landing') or not isinstance(headless,bool) or not isinstance(sitl_only,bool):
@@ -46,6 +55,9 @@ class SimulationController:
             str(ROOT/'third_party/ardupilot_gazebo/models'),str(ROOT/'third_party/ardupilot_gazebo/worlds')])
         env['GZ_SIM_SYSTEM_PLUGIN_PATH']=str(ROOT/'third_party/ardupilot_gazebo/build')
         env['GZ_PARTITION']='dronecontrol'
+        env['GZ_IP']='127.0.0.1'
+        env['GZ_TRANSPORT_RCVHWM']='2'
+        env['GZ_TRANSPORT_SNDHWM']='2'
         home='-35.363261,149.165230,584,0'
         args=[str(binary),'--model','quad' if sitl_only else 'JSON','--speedup','1','--wipe','--home',home,
               '--serial0','udpclient:127.0.0.1:14550','--serial1','udpclient:127.0.0.1:14551',
@@ -78,6 +90,7 @@ class SimulationController:
         if not sitl_only and not shutil.which('gz'):
             raise RuntimeError('Gazebo Harmonic is unavailable; install the explicit system prerequisites first')
         self.notify('reset')
+        (self.directory/'world-metrics.json').unlink(missing_ok=True)
         self.config_path.write_text(json.dumps(dict(world=world,seed=seed,headless=headless,sitl_only=sitl_only),indent=2))
         command=[sys.executable,'-m','dronecontrol.sim_worker','--world',world,'--seed',str(seed),'--directory',str(self.directory)]
         if sitl_only:command.append('--sitl-only')

@@ -113,7 +113,19 @@ class LinkTests(unittest.TestCase):
         with self.assertRaises(Conflict):self.link.command('takeoff',10)
 
     def test_reconnect_does_not_keep_old_vehicle_health(self):
+        self.link.mission=dict(state='verified',items=[])
+        self.link.parameters.start({'PLND_TYPE':1},self.now)
+        self.link.parameters.receive('PLND_TYPE',1)
         self.link.telemetry.update(gps_fix=6,ekf_ok=True,gps_at=self.now,ekf_at=self.now,latitude=12,local_ned=[1,2,3])
         self.link.close()
+        self.assertEqual(self.link.mission['state'],'failed')
+        self.assertEqual(self.link.parameters.state,'unverified')
         for name in ('gps_fix','ekf_ok','gps_at','ekf_at','latitude','local_ned'):
             self.assertIsNone(self.link.telemetry[name])
+
+    def test_parameter_readback_ignores_wrong_vehicle(self):
+        self.link.parameters.start({'PLND_TYPE':1},self.now)
+        self.wire.push(M.MAVLink_param_value_message(b'PLND_TYPE',1,M.MAV_PARAM_TYPE_REAL32,1,0),sysid=2)
+        self.link.poll();self.assertEqual(self.link.parameters.state,'reading')
+        self.wire.push(M.MAVLink_param_value_message(b'PLND_TYPE',1,M.MAV_PARAM_TYPE_REAL32,1,0))
+        self.link.poll();self.assertEqual(self.link.parameters.state,'verified')

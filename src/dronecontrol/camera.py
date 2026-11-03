@@ -14,6 +14,7 @@ class GazeboFrames:
     name = 'Gazebo onboard camera'
 
     def __init__(self, camera_id='front'):
+        cv2.setNumThreads(1)
         self.lock = threading.Lock()
         self.condition = threading.Condition(self.lock)
         self.camera_id = camera_id
@@ -121,11 +122,12 @@ class GazeboFrames:
 
     def status(self):
         with self.lock:
+            age=time.monotonic()-self.last_receive if self.last_receive else None
             return dict(available=self.node is not None, error=self.error,camera_id=self.camera_id,
                         source_epoch=self.session,frame_id=self.frame_id,queue_size=int(self.latest is not None),
                         received=self.received,consumed=self.consumed,dropped=max(0,self.received-self.consumed-int(self.latest is not None)),
-                        source_fps=round((len(self.times)-1)/(self.times[-1]-self.times[0]),2) if len(self.times)>1 and self.times[-1]>self.times[0] else 0,
-                        frame_age_ms=(time.monotonic()-self.last_receive)*1000 if self.last_receive else None,
+                        source_fps=round((len(self.times)-1)/(self.times[-1]-self.times[0]),2) if age is not None and age<=.5 and len(self.times)>1 and self.times[-1]>self.times[0] else 0,
+                        frame_age_ms=age*1000 if age is not None else None,
                         geometry_valid=self.geometry_valid,latency_ms=None,
                         latency_reason='Simulation capture clock and process receive clock are not synchronized')
 

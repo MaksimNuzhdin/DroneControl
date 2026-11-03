@@ -57,7 +57,8 @@ folder=ROOT/'simulation/models/dronecontrol_iris'
 base='<include merge="true"><uri>model://iris_with_ardupilot</uri></include>'
 cameras=''
 for name,pose in [('front','0.22 0 0.05 0 0 0'),('down','0 0 -0.1 0 1.57079632679 0')]:
-    cameras+=f'''<link name="{name}_camera"><pose relative_to="iris_with_standoffs::base_link">{pose}</pose><inertial><mass>0.001</mass><inertia><ixx>0.000001</ixx><iyy>0.000001</iyy><izz>0.000001</izz></inertia></inertial><sensor name="{name}" type="camera"><always_on>true</always_on><update_rate>30</update_rate><topic>/dronecontrol/camera/{name}</topic><camera><horizontal_fov>1.0471975512</horizontal_fov><image><width>1280</width><height>720</height><format>R8G8B8</format></image><clip><near>0.05</near><far>300</far></clip></camera></sensor></link><joint name="{name}_mount" type="fixed"><parent>iris_with_standoffs::base_link</parent><child>{name}_camera</child></joint>'''
+    hfov=1.0471975512 if name=='front' else math.pi/2
+    cameras+=f'''<link name="{name}_camera"><pose relative_to="iris_with_standoffs::base_link">{pose}</pose><inertial><mass>0.001</mass><inertia><ixx>0.000001</ixx><iyy>0.000001</iyy><izz>0.000001</izz></inertia></inertial><sensor name="{name}" type="camera"><always_on>true</always_on><update_rate>30</update_rate><topic>/dronecontrol/camera/{name}</topic><camera><camera_info_topic>/dronecontrol/camera/{name}/camera_info</camera_info_topic><horizontal_fov>{hfov}</horizontal_fov><anti_aliasing>0</anti_aliasing><image><width>1280</width><height>720</height><format>R8G8B8</format></image><clip><near>0.05</near><far>300</far></clip></camera></sensor></link><joint name="{name}_mount" type="fixed"><parent>iris_with_standoffs::base_link</parent><child>{name}_camera</child></joint>'''
 (folder/'model.sdf').write_text(f'<sdf version="1.9"><model name="dronecontrol_iris">{base}{cameras}</model></sdf>')
 model_config(folder,'DroneControl Iris / two onboard cameras')
 
@@ -65,17 +66,17 @@ for world in ('field','urban','landing'):
     pieces=[]
     for plugin,system in [('physics','Physics'),('sensors','Sensors'),('user-commands','UserCommands'),('scene-broadcaster','SceneBroadcaster'),('imu','Imu'),('navsat','NavSat'),('contact','Contact')]:
         pieces.append(f'<plugin filename="gz-sim-{plugin}-system" name="gz::sim::systems::{system}">'+('<render_engine>ogre2</render_engine>' if plugin=='sensors' else '')+'</plugin>')
-    pieces.append('<physics name="physics" type="ignored"><max_step_size>0.001</max_step_size><real_time_factor>1</real_time_factor></physics>')
-    pieces.append('<scene><ambient>0.6 0.6 0.6 1</ambient><background>0.55 0.7 0.85 1</background><shadows>true</shadows></scene>')
+    pieces.append('<physics name="physics" type="ignored"><max_step_size>0.00142857142857</max_step_size><real_time_factor>1</real_time_factor></physics>')
+    pieces.append('<scene><ambient>0.6 0.6 0.6 1</ambient><background>0.55 0.7 0.85 1</background><shadows>false</shadows></scene>')
     pieces.append('<spherical_coordinates><surface_model>EARTH_WGS84</surface_model><latitude_deg>-35.363261</latitude_deg><longitude_deg>149.165230</longitude_deg><elevation>584</elevation><heading_deg>0</heading_deg></spherical_coordinates>')
-    pieces.append('<light name="sun" type="directional"><pose>0 0 50 0 0 0</pose><diffuse>0.9 0.9 0.85 1</diffuse><specular>0.2 0.2 0.2 1</specular><direction>-0.5 0.2 -0.8</direction><cast_shadows>true</cast_shadows></light>')
+    pieces.append('<light name="sun" type="directional"><pose>0 0 50 0 0 0</pose><diffuse>0.9 0.9 0.85 1</diffuse><specular>0.2 0.2 0.2 1</specular><direction>-0.5 0.2 -0.8</direction><cast_shadows>false</cast_shadows></light>')
     # Ground texture path is relative to world, unlike model material paths.
-    ground=box('ground','0 0 -0.1 0 0 0','240 240 0.2',texture='grass' if world=='field' else 'concrete')
+    ground=box('ground','0 0 -0.1 0 0 0','240 240 0.2',texture='grass' if world=='field' else 'concrete',contact=True)
     pieces.append(ground.replace('../../assets/','../assets/'))
-    pieces.append(box('road','0 12 0.02 0 0 0','160 6 0.04',texture='asphalt').replace('../../assets/','../assets/'))
+    pieces.append(box('road','0 12 0.02 0 0 0','160 6 0.04',texture='asphalt',contact=True).replace('../../assets/','../assets/'))
     for i,x in enumerate(range(-75,80,8)):
         pieces.append(box(f'road_mark_{i}',f'{x} 12 0.045 0 0 0','3 0.12 0.01','0.9 0.88 0.7 1'))
-    pieces.append(box('launch_pad','0 0 0.01 0 0 0','4 4 0.02','0.24 0.28 0.32 1'))
+    pieces.append(box('launch_pad','0 0 0.01 0 0 0','4 4 0.02','0.24 0.28 0.32 1',contact=True))
     pieces.append('<include><uri>model://landing_pad</uri><pose>0 0 0.04 0 0 0</pose></include>')
     pieces.append('<include><uri>model://follow_target</uri><pose>0 12 10 0 0 0</pose></include>')
     for i,(x,y) in enumerate([(-30,-30),(-20,35),(25,35),(40,-25),(60,30),(-60,40)]):pieces.append(tree(i,x,y))

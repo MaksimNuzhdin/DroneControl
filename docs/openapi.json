@@ -3,7 +3,7 @@
   "info": {
     "title": "DroneControl local API",
     "version": "0.1.0",
-    "description": "Asynchronous command IDs do not imply observed flight completion. Precision landing is currently inhibited pending commissioning."
+    "description": "Asynchronous command IDs do not imply observed flight completion. Precision landing is experimental SIM-only and requires explicit parameter readback and a fresh calibrated down-camera pose."
   },
   "servers": [
     {
@@ -2309,6 +2309,101 @@
         ]
       }
     },
+    "/api/v1/tasks/landing/commission": {
+      "post": {
+        "summary": "Read back reviewed SIM PLND settings while disarmed",
+        "operationId": "post__api_v1_tasks_landing_commission",
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid payload",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Origin or client check failed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "confirmed"
+                ],
+                "properties": {
+                  "confirmed": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Camera-Client",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-DroneControl-Client",
+            "required": true,
+            "schema": {
+              "const": "1"
+            }
+          }
+        ]
+      }
+    },
     "/api/v1/sim/status": {
       "get": {
         "summary": "Owned simulator and camera state",
@@ -2919,7 +3014,7 @@
     },
     "/api/v1/sim/fault": {
       "post": {
-        "summary": "Inject supported reversible video freeze",
+        "summary": "Inject a whitelisted isolated SIM fault; sensor, link and storage faults require confirmed=true",
         "operationId": "post__api_v1_sim_fault",
         "responses": {
           "200": {
@@ -2986,9 +3081,20 @@
                 ],
                 "properties": {
                   "kind": {
-                    "const": "video_freeze"
+                    "enum": [
+                      "video_freeze",
+                      "gps_loss",
+                      "gps_glitch",
+                      "low_battery",
+                      "mavlink_blackout",
+                      "journal_full",
+                      "recorder_full"
+                    ]
                   },
                   "enabled": {
+                    "type": "boolean"
+                  },
+                  "confirmed": {
                     "type": "boolean"
                   }
                 }
@@ -3628,6 +3734,56 @@
                     "maximum": 1
                   }
                 }
+              },
+              "hfov_by_camera": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "front",
+                  "down"
+                ],
+                "properties": {
+                  "front": {
+                    "type": "number",
+                    "minimum": 0.3,
+                    "maximum": 2.5
+                  },
+                  "down": {
+                    "type": "number",
+                    "minimum": 0.3,
+                    "maximum": 2.5
+                  }
+                }
+              },
+              "body_offsets_m": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "front",
+                  "down"
+                ],
+                "properties": {
+                  "front": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": -2,
+                      "maximum": 2
+                    }
+                  },
+                  "down": {
+                    "type": "array",
+                    "minItems": 3,
+                    "maxItems": 3,
+                    "items": {
+                      "type": "number",
+                      "minimum": -2,
+                      "maximum": 2
+                    }
+                  }
+                }
               }
             }
           },
@@ -3645,6 +3801,9 @@
             "type": "number",
             "minimum": 0.1,
             "maximum": 0.5
+          },
+          "precision_landing": {
+            "type": "object"
           },
           "camera_endpoint": {
             "type": "string",
@@ -3683,7 +3842,7 @@
             "width": 1280,
             "height": 720,
             "hfov_rad": 1.0471975512,
-            "calibrated": false,
+            "calibrated": true,
             "distortion": [
               0,
               0,
@@ -3707,11 +3866,47 @@
                 1,
                 0
               ]
-            ]
+            ],
+            "body_offsets_m": {
+              "front": [
+                0.22,
+                0,
+                -0.05
+              ],
+              "down": [
+                0,
+                0,
+                0.1
+              ]
+            },
+            "hfov_by_camera": {
+              "front": 1.0471975512,
+              "down": 1.5707963267948966
+            }
           },
           "lease_ttl_s": 0.3,
           "telemetry_timeout_s": 2,
-          "frame_timeout_s": 0.5
+          "frame_timeout_s": 0.5,
+          "precision_landing": {
+            "parameters": {
+              "PLND_ENABLED": 1,
+              "PLND_TYPE": 1,
+              "PLND_EST_TYPE": 0,
+              "PLND_STRICT": 0,
+              "PLND_RET_MAX": 0,
+              "PLND_TIMEOUT": 0.5,
+              "PLND_ALT_MIN": 2,
+              "PLND_ALT_MAX": 10,
+              "PLND_XY_DIST_MAX": 0.75,
+              "PLND_CAM_POS_X": 0,
+              "PLND_CAM_POS_Y": 0,
+              "PLND_CAM_POS_Z": 0.1,
+              "PLND_YAW_ALIGN": 0,
+              "PLND_OPTIONS": 0,
+              "PLND_LAG": 0.12
+            },
+            "final_descent_range_m": 2
+          }
         },
         "allOf": [
           {

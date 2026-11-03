@@ -11,10 +11,87 @@
   "source_compid": 191,
   "camera_source": "gazebo",
   "camera_id": "front",
-  "origin": {"latitude": -35.363261, "longitude": 149.165230, "altitude_amsl_m": 584},
-  "limits": {"horizontal_mps": 2, "vertical_mps": 1, "yaw_radps": 0.5235987756, "acceleration_mps2": 2, "radius_m": 100, "min_altitude_m": 5, "max_altitude_m": 20},
-  "camera": {"width": 1280, "height": 720, "hfov_rad": 1.0471975512, "calibrated": false, "distortion": [0,0,0,0,0], "body_from_optical": [[0,0,1],[1,0,0],[0,1,0]]},
+  "origin": {
+    "latitude": -35.363261,
+    "longitude": 149.16523,
+    "altitude_amsl_m": 584
+  },
+  "limits": {
+    "horizontal_mps": 2,
+    "vertical_mps": 1,
+    "yaw_radps": 0.5235987756,
+    "acceleration_mps2": 2,
+    "radius_m": 100,
+    "min_altitude_m": 5,
+    "max_altitude_m": 20
+  },
+  "camera": {
+    "width": 1280,
+    "height": 720,
+    "hfov_rad": 1.0471975512,
+    "calibrated": true,
+    "distortion": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "body_from_optical": [
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ]
+    ],
+    "body_offsets_m": {
+      "front": [
+        0.22,
+        0,
+        -0.05
+      ],
+      "down": [
+        0,
+        0,
+        0.1
+      ]
+    },
+    "hfov_by_camera": {
+      "front": 1.0471975512,
+      "down": 1.5707963267948966
+    }
+  },
   "lease_ttl_s": 0.3,
   "telemetry_timeout_s": 2,
-  "frame_timeout_s": 0.5
+  "frame_timeout_s": 0.5,
+  "precision_landing": {
+    "parameters": {
+      "PLND_ENABLED": 1,
+      "PLND_TYPE": 1,
+      "PLND_EST_TYPE": 0,
+      "PLND_STRICT": 0,
+      "PLND_RET_MAX": 0,
+      "PLND_TIMEOUT": 0.5,
+      "PLND_ALT_MIN": 2,
+      "PLND_ALT_MAX": 10,
+      "PLND_XY_DIST_MAX": 0.75,
+      "PLND_CAM_POS_X": 0,
+      "PLND_CAM_POS_Y": 0,
+      "PLND_CAM_POS_Z": 0.1,
+      "PLND_YAW_ALIGN": 0,
+      "PLND_OPTIONS": 0,
+      "PLND_LAG": 0.12
+    },
+    "final_descent_range_m": 2
+  }
 }

@@ -10,6 +10,25 @@ from dronecontrol.domain import ROOT
 
 
 class VisionTests(unittest.TestCase):
+    def test_down_camera_uses_its_own_wider_calibration(self):
+        camera=json.loads((ROOT/'configs/sim.json').read_text())['camera']
+        image=np.full((720,1280,3),150,np.uint8)
+        marker=cv2.aruco.generateImageMarker(cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_4X4_50),42,80)
+        image[480:560,600:680]=cv2.cvtColor(marker,cv2.COLOR_GRAY2BGR)
+        pose=MarkerEstimator().estimate(image,camera,'down',42,1.)
+        self.assertIsNotNone(pose)
+        self.assertAlmostEqual(pose['body_frd_m'][0],-2,delta=.15)
+        self.assertAlmostEqual(pose['body_frd_m'][1],0,delta=.05)
+        self.assertAlmostEqual(pose['body_frd_m'][2],8,delta=.15)
+
+    def test_rendered_dim_quiet_zone_does_not_bias_metric_range(self):
+        camera=json.loads((ROOT/'configs/sim.json').read_text())['camera']
+        camera['calibrated']=True
+        image=cv2.imread(str(ROOT/'tests/fixtures/aruco-lit-board.jpg'))
+        pose=MarkerEstimator().estimate(image,camera,'front',7,1.)
+        self.assertIsNotNone(pose)
+        self.assertGreater(pose['body_frd_m'][0],7.7)
+        self.assertLess(pose['body_frd_m'][0],7.9)
     def test_latest_queue_is_one_and_reset_clears_session(self):
         source=GazeboFrames();image=np.zeros((40,60,3),np.uint8)
         for i in range(200):source.publish(image,i/30)

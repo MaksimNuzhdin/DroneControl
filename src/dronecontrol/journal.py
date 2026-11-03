@@ -21,6 +21,7 @@ class Journal:
         self.sequence = 0
         self.max_bytes, self.min_free_bytes = max_bytes, min_free_bytes
         self.error = None
+        self.inject_full=False
         self.lock = threading.RLock()
         self.wake = threading.Event()
         self.active = True
@@ -60,6 +61,10 @@ class Journal:
                         if written+len(payload.encode()) > self.max_bytes or total_bytes > self.max_bytes*2 or shutil.disk_usage(self.directory).free < self.min_free_bytes:
                             self.error = 'Storage limit reached; journal recording stopped'
                         else:
+                            if self.inject_full:
+                                # /dev/full produces a real OS ENOSPC without filling a user disk.
+                                with open('/dev/full','wb',buffering=0) as full:
+                                    full.write(payload.encode())
                             stream.write(payload)
                             stream.flush()
                             written += len(payload.encode())

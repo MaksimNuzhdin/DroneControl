@@ -132,6 +132,9 @@ def create_ground_app(directory, companion_url, token, start_camera=True):
     frames = GazeboFrames()
     app = create_host_app(directory/'camera',runtime_path=directory/'camera-private.json',frame_source=frames)
     manager = app.extensions['camera_manager']
+    normal_recorder_factory=manager.offline.recorder_factory
+    if not manager.offline.settings_path.exists():
+        manager.offline.submit('settings',dict(preview_fps=20))
     manager.switch(dict(mode='gazebo'))
     if manager.offline.settings['zoom'] != 1 or manager.offline.settings['rotation'] != 0:
         frames.geometry_valid=False
@@ -227,6 +230,7 @@ def create_ground_app(directory, companion_url, token, start_camera=True):
         '/api/v1/tasks/mission/upload':'mission_upload',
         '/api/v1/tasks/mission/validate':'mission_validate',
         '/api/v1/tasks/follow/configure':'follow_configure',
+        '/api/v1/tasks/landing/commission':'landing_commission',
     }.items():
         def post(op=operation):
             payload=request.get_json()
@@ -318,6 +322,7 @@ def create_ground_app(directory, companion_url, token, start_camera=True):
     def sim_camera():
         require_sim()
         p = fields(request.get_json(),('camera_id',))
+        if p['camera_id'] not in ('front','down'):raise ValueError('Choose front or down camera')
         notify('camera_changed')
         frames.switch_camera(p['camera_id'])
         with manager.offline.lock:
@@ -346,10 +351,19 @@ def create_ground_app(directory, companion_url, token, start_camera=True):
     @app.post('/api/v1/sim/fault')
     def fault():
         require_sim()
-        p = fields(request.get_json(),('kind','enabled'))
-        if not isinstance(p['enabled'],bool) or p['kind'] != 'video_freeze':
-            raise ValueError('Only reversible video_freeze is currently implemented')
-        notify('freeze_video')
+        p = fields(request.get_json(),('kind','enabled'),('confirmed',))
+        if not isinstance(p['enabled'],bool):raise ValueError('enabled must be boolean')
+        if p['kind']=='recorder_full':
+            if p.get('confirmed') is not True:raise Conflict('Explicit SIM recorder fault confirmation required')
+            with manager.offline.lock:
+                if manager.offline.recording:raise Conflict('Stop recording before changing the test sink')
+                manager.offline.recorder_factory=(lambda path,*a,**kw:normal_recorder_factory(path,*a,sink_path=Path('/dev/full'),**kw)) if p['enabled'] else normal_recorder_factory
+            return jsonify(kind=p['kind'],enabled=p['enabled'])
+        if p['kind'] in ('gps_loss','gps_glitch','low_battery','mavlink_blackout','journal_full'):
+            return forward('POST','/operations/sim_fault',p)
+        if p['kind'] != 'video_freeze':raise ValueError('Unsupported SIM fault')
+        # Inject the source failure without telling the flight controller about
+        # it. The independent observation-age watchdog must detect the stall.
         frames.frozen=p['enabled']
         return jsonify(kind=p['kind'],enabled=frames.frozen)
 

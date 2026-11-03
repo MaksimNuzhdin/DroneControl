@@ -7,6 +7,8 @@ if [[ ! -x .venv/bin/python ]]; then
     exit 1
   }
 fi
+export PYTHONNOUSERSITE=1
+.venv/bin/python -m ensurepip --upgrade
 .venv/bin/python -m pip install -r requirements.lock
 .venv/bin/python -m pip install --no-deps --no-build-isolation -e .
 .venv/bin/python scripts/prepare_dependencies.py "${@}"

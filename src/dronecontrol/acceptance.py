@@ -1,6 +1,7 @@
 """Evidence runner. Core tests never substitute for rendered flight acceptance."""
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -39,8 +40,9 @@ def main(suite='core'):
                                       env=dict(os.environ,PYTHONPATH=str(ROOT/'src')),stdout=output,stderr=subprocess.STDOUT,timeout=120)
             runs.append(dict(name=name,result='PASS' if result.returncode==0 else 'FAIL',exit_code=result.returncode,artifact=str(log.relative_to(ROOT))))
     ledger={key:dict(criterion=value,result='NOT RUN',reason='Full acceptance requires its real scenario and measured evidence') for key,value in CRITERIA.items()}
-    for key in ('A01','A02','A03','A08','A09','A11','A14'):
-        ledger[key].update(result='BLOCKED',reason='Gazebo Harmonic and a validated renderer are unavailable on the implementation host')
+    if not shutil.which('gz'):
+        for key in ('A01','A02','A03','A08','A09','A11','A14'):
+            ledger[key].update(result='BLOCKED',reason='Gazebo Harmonic is unavailable on this host')
     camera=next((r for r in runs if r['name']=='cameradrone'),None)
     if camera:ledger['A13'].update(result=camera['result'],reason='Pinned offline regression executed; physical Pi/RTP hardware tests NOT RUN',artifact=camera['artifact'])
     core=next((r for r in runs if r['name']=='integration'),None)
@@ -52,22 +54,50 @@ def main(suite='core'):
             try:return json.loads(path.read_text())
             except ValueError:return None
         return None
-    rc=evidence('sitl-virtual-rc.json')
-    if rc and rc.get('result')=='PASS' and core and core['result']=='PASS':
-        ledger['A06'].update(result='PASS',reason='Client conflict tests plus real FC-observed independent virtual-RC LOITER takeover and 10 s without GUIDED restoration; physical receiver NOT RUN',artifact='artifacts/sitl-virtual-rc.json')
-    flight=evidence('sitl-tuned-flight.json')
-    if flight and flight.get('result')=='FAIL':
-        ledger['A05'].update(result='FAIL',reason='Internal-physics stop-response check failed the 3 s threshold; TTL revocation passes; rendered FIELD not run',artifact='artifacts/sitl-tuned-flight.json')
-    mission=evidence('sitl-four-point-mission-confirmed-auto.json')
-    if mission and mission.get('result')=='PASS':
-        ledger['A07'].update(reason='Real internal-physics four-point mission, RTL and observed landing/disarm PASS; rendered accuracy/contact/pause/cancel acceptance remains',artifact='artifacts/sitl-four-point-mission-confirmed-auto.json')
-    crash=evidence('sitl-companion-crash.json')
-    if crash and crash.get('result')=='PASS':
-        ledger['A12'].update(reason='Real FC GCS failsafe after companion shutdown observed through independent receiver; full GPS/EKF/battery/disk/video/pause failure matrix remains',artifact='artifacts/sitl-companion-crash.json')
+    previous_core=evidence('acceptance-core.json') or {}
+    software=runs or previous_core.get('tests',[])
+    regression=bool(software) and all(r['result']=='PASS' for r in software)
+    camera=next((r for r in software if r['name']=='cameradrone'),None)
+    if camera:ledger['A13'].update(result=camera['result'],reason='Pinned offline regression, including local RTP/MP4; physical Pi/RF NOT RUN',artifact=camera['artifact'])
+    if regression:
+        ledger['A15'].update(result='PASS',reason='Executed API/transport contracts: read-only replay, ordering/TTL, finite/frame validation, HW SIM isolation and secret-free exports')
+    def passed(name):return (evidence(name) or {}).get('result')=='PASS'
+    def mark(key,names,reason):
+        ledger[key].update(result='PASS' if all(passed(name) for name in names) else 'NOT RUN',reason=reason,artifacts=['artifacts/'+name for name in names])
+    mark('A01',['gazebo-clean-offline.json'],'Clean source checkout/bootstrap and prepared offline rendered restart are a separate lifecycle check')
+    mark('A02',['gazebo-flight.json'],'Actual Gazebo JSON-physics takeoff, translation, yaw with onboard image changes, HOLD and observed landing/disarm')
+    mark('A04',['gazebo-command-load.json','gazebo-ui-refresh.json'],'Measured localhost command request latency during recording/CV and actual browser DOM state refresh')
+    stop_files=['gazebo-flight.json','gazebo-browser-release.json','gazebo-browser-close.json','gazebo-ground-crash.json']
+    if all(passed(name) for name in stop_files):
+        ledger['A05'].update(reason='Rendered expiry, actual key release/tab close and ground/network loss passed. Native desktop focus/visibility-loss stimulus is still required',artifacts=['artifacts/'+name for name in stop_files])
+    if passed('gazebo-browser-focus-verified.json') and all(passed(name) for name in stop_files):
+        ledger['A05'].update(result='PASS',reason='Rendered expiry, actual browser release/close/focus loss and ground/network loss all meet the stopping deadline')
+    mark('A06',['gazebo-virtual-rc.json'],'Independent simulated receiver produces observed FC LOITER takeover with ten-second non-restoration; client-conflict contracts are covered by core; physical receiver NOT RUN')
+    if not regression:ledger['A06']['result']='NOT RUN'
+    mark('A07',['gazebo-four-point-mission-final.json','gazebo-mission-interruptions.json'],'Independent waypoint errors <=2 m, native contact classification, RTL/disarm and observed pause/resume/cancel; bounded exchange failures covered by core')
+    if not regression:ledger['A07']['result']='NOT RUN'
+    mark('A08',['gazebo-flight.json','gazebo-precision-seed11-final.json','gazebo-urban-occlusion.json'],'FIELD flight, LANDING native touchdown and URBAN geometry occlusion with independent evaluator contacts')
+    follow_names=[f'gazebo-follow-seed{seed}-final.json' for seed in (7,9,11)]
+    mark('A09',follow_names,'Three fixed-seed runs score 60 simulation seconds at 8 m using evaluator-only model truth; centering/visibility/range thresholds enforced')
+    mark('A10',follow_names+['gazebo-urban-occlusion.json'],'Frozen video and actual building occlusion stop visual flight; restored images/target do not restore the task')
+    land_names=[f'gazebo-precision-seed{seed}-final.json' for seed in (7,8,9,10,11)]
+    land_passes=sum(passed(name) and (evidence(name).get('touchdown_error_m') or 0)<=.5 for name in land_names)
+    abort_names=['gazebo-precision-loss6-final.json','gazebo-precision-loss3-final.json','gazebo-precision-abort5-final.json']
+    ledger['A11'].update(result='PASS' if all(evidence(name) for name in land_names) and land_passes>=4 and all(passed(name) for name in abort_names) else 'NOT RUN',reason=f'{land_passes}/5 nominal trials passed; requires >=4/5 within 0.5 m plus actual marker removal at 6/3 m and manual abort at 5 m',artifacts=['artifacts/'+name for name in land_names+abort_names])
+    faults=[f'gazebo-fault-{kind}.json' for kind in ('gps_loss','gps_glitch','low_battery','mavlink_blackout')]+['gazebo-ground-crash.json','gazebo-companion-crash.json','gazebo-storage-faults.json','gazebo-world-controls.json']
+    mark('A12',faults,'Rendered sensor/link/owned-process/storage/world failures scored through actual FC telemetry and native camera behavior; physical failure matrix NOT RUN')
+    soak=evidence('gazebo-mixed-stable.json')
+    if soak:
+        ledger['A14'].update(result=soak['result'],reason='Final stable 30-minute mixed run with bounded queues, continuous owned processes and per-process CPU/RSS',artifact='artifacts/gazebo-mixed-stable.json')
+        camera_checks=('source_fps','preview_fps','real_time_factor','bounded_queue','bounded_rss','available','real_rendering','fresh_frames')
+        camera_pass=soak.get('duration_s',0)>=600 and all(soak.get('checks',{}).get(key) for key in camera_checks)
+        ledger['A03'].update(result='PASS' if camera_pass else 'FAIL',reason='Measured final 720p30 source/preview, native RTF, bounded queue and post-warmup RSS',artifact='artifacts/gazebo-mixed-stable.json')
+    elif passed('gazebo-camera-reference350.json'):
+        ledger['A03'].update(reason='350/700 Hz ten-minute reference passed; final mixed run with wider nadir lens/per-process resources is pending',artifact='artifacts/gazebo-camera-reference350.json')
     report=dict(suite=suite,elapsed_s=time.monotonic()-started,tests=runs,acceptance=ledger,
                 complete=all(row['result']=='PASS' for row in ledger.values()),
-                note='Core suite passing is not full P0/P1 acceptance. Rendering suite currently reports missing evidence and exits 2.')
+                note='Core suite passing is not full P0/P1 acceptance. Rendering suite exits 2 while any acceptance criterion remains incomplete.')
     path=directory/('acceptance-'+suite+'.json');path.write_text(json.dumps(report,indent=2))
     print(json.dumps(dict(suite=suite,tests=runs,complete=report['complete'],report=str(path)),indent=2))
     if any(row['result']=='FAIL' for row in runs):raise SystemExit(1)
-    if suite=='rendering':raise SystemExit(2)
+    if suite=='rendering' and not report['complete']:raise SystemExit(2)

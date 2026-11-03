@@ -87,13 +87,14 @@ class Companion:
         return {k:copy.deepcopy(v) for k,v in task.items() if not k.startswith('_')}
 
     def _stop(self, reason, state='PAUSED', hold=True):
+        precision_active=self._task_active() and self.active_task['kind']=='precision_land'
         was_controlled = self.authority.lease is not None
         self.authority.revoke(reason)
         self.actual_velocity = (0.,0.,0.,0.)
         self.link.velocity(self.actual_velocity)
         if self.active_task and self.active_task['state'] in ('VALIDATING','STARTING','RUNNING','CANCELLING'):
             self._task_state(state,reason)
-        if hold and self.link.ready() and self.link.telemetry['armed'] and self._navigation_ready() and self.link.telemetry['mode'] in ('GUIDED','AUTO'):
+        if hold and self.link.ready() and self.link.telemetry['armed'] and self._navigation_ready() and (self.link.telemetry['mode'] in ('GUIDED','AUTO') or precision_active and self.link.telemetry['mode']=='LAND'):
             self._supersede_mode('Safety stop superseded the pending mode change')
             self.link.command('hold')
         self.journal.add('authority',**self.authority.public())
@@ -142,6 +143,37 @@ class Companion:
         return result
 
     def _execute(self, operation, p):
+        if operation == 'sim_fault':
+            fields(p,('kind','enabled','confirmed'))
+            if self.profile['environment']!='SIM' or p['confirmed'] is not True or not isinstance(p['enabled'],bool):
+                raise Conflict('Sensor and MAVLink faults require explicit SIM confirmation')
+            if p['kind']=='journal_full':
+                self.journal.inject_full=p['enabled']
+                if not p['enabled'] and self.journal.error:
+                    self.journal.close()
+                    self.journal=Journal(self.directory/'sessions')
+                    self.link.event=self.journal.add
+                return dict(kind=p['kind'],enabled=self.journal.inject_full,error=self.journal.error)
+            if p['kind']=='mavlink_blackout':
+                if p['enabled']:
+                    self.link.blackout=True
+                    self._stop('Injected SIM MAVLink blackout; FC owns link-loss response',hold=False)
+                else:
+                    self.link.connect(self.profile)
+                return dict(kind=p['kind'],enabled=self.link.blackout)
+            if not self.link.ready():raise Conflict('Fresh FC heartbeat required for parameter fault injection')
+            return self.link.faults.start(p['kind'],p['enabled'],time.monotonic())
+        if operation == 'landing_commission':
+            fields(p,('confirmed',))
+            if p['confirmed'] is not True or self.profile['environment']!='SIM':
+                raise Conflict('Explicit SIM commissioning is required')
+            if self.link.telemetry['armed'] or self.authority.lease or self._task_active() or not self.link.ready():
+                raise Conflict('Commission while disarmed, connected and without control authority')
+            config=self.profile.get('precision_landing')
+            if not config:
+                raise Conflict('Select a SIM precision landing profile first')
+            self.link.parameters.start(config['parameters'],time.monotonic())
+            return self.link.parameters.public()
         if operation == 'connect':
             fields(p,('profile_id',),('confirmed',))
             if self.authority.lease or self._task_active():
@@ -270,6 +302,12 @@ class Companion:
                 raise ValueError('Unknown simulation event')
             self.sim_paused = p['event'] == 'pause' if p['event'] in ('pause','resume','reset') else self.sim_paused
             self._stop('Simulation event: '+p['event'])
+            if p['event']=='reset':
+                self.link.parameters.reset()
+                self.link.faults.reset()
+                self.link.mission=None
+                if self.link.connection:
+                    self.link.connect(self.profile)
             self.vision.configure_profile(self.profile)
             return dict(state='accepted')
         raise ValueError('Unknown companion operation')
@@ -315,7 +353,7 @@ class Companion:
             raise ValueError('Unknown task kind')
         if self.authority.lease or self._task_active():
             raise Conflict('Stop the active control owner before starting a task')
-        self._movement_ready(require_guided=kind in ('takeoff_hold','goto','follow'))
+        self._movement_ready(require_guided=kind in ('takeoff_hold','goto','follow','precision_land'))
         if kind in ('follow','precision_land'):
             vision = self.vision.snapshot()
             obs = vision.get('observation')
@@ -323,6 +361,8 @@ class Companion:
             if vision['state'] != 'fresh' or not obs or not obs['estimate'] or obs['camera_id'] != expected:
                 raise Conflict('Fresh calibrated marker pose from the required camera is unavailable')
         if kind == 'follow':
+            if not self.link.telemetry['armed'] or self.link.telemetry['landed'] is not False:
+                raise Conflict('Follow requires observed airborne armed GUIDED mode')
             number(p.get('distance_m',8),'distance_m',3,min(30,self.profile['limits']['radius_m']/2))
             # Template ROI overlay is separate; metric control is bound to a known fiducial identity.
             number(p.get('marker_size_m',1),'marker_size_m',.1,3)
@@ -338,11 +378,17 @@ class Companion:
         if kind == 'mission' and (not self.link.mission or self.link.mission['state'] != 'verified'):
             raise Conflict('Upload and verify a mission first')
         if kind == 'precision_land':
-            # Deliberately blocked until the selected FC PLND parameters have been read back.
-            raise Conflict('Precision landing flight is not commissioned: PLND parameter verification and loss policy acceptance are required')
+            if self.profile['environment']!='SIM' or not self.profile.get('precision_landing') or self.link.parameters.state!='verified':
+                raise Conflict('SIM precision landing requires verified PLND parameter readback')
+            if not self.link.telemetry['armed'] or self.link.telemetry['landed'] is not False:
+                raise Conflict('Precision landing requires observed airborne armed GUIDED mode')
+            if obs['estimate']['uncertainty_m']>.35 or not 3<=obs['estimate']['body_frd_m'][2]<=12:
+                raise Conflict('Acquire a reliable down-camera marker pose between 3 and 12 m')
         task = task or dict(task_id=uuid.uuid4().hex,kind=kind,created_at=time.monotonic())
-        task.update(state='VALIDATING',reason='Preconditions passed',_request=dict(p),_started=time.monotonic(),_vision_epoch=None)
+        task.update(state='VALIDATING',reason='Preconditions passed',_request=dict(p),_started=time.monotonic(),_vision_epoch=None,_initial_mode=self.link.telemetry['mode'])
         self.active_task = task
+        if kind=='precision_land':
+            task.update(phase='ACQUIRING',_last_landing_frame=None,_last_landing_estimate=None)
         self.tasks[task['task_id']] = task
         while len(self.tasks)>128:
             self.tasks.popitem(last=False)
@@ -379,7 +425,7 @@ class Companion:
             return None
         if t['armed']:
             task['_seen_armed']=True
-        if task.get('_seen_armed') and not t['armed'] and t['landed'] is True and kind not in ('land','return_land') and now-task['_started']>3:
+        if task.get('_seen_armed') and not t['armed'] and t['landed'] is True and kind not in ('land','return_land','precision_land') and now-task['_started']>3:
             if kind!='mission' or t.get('mission_item_reached',-1)<len(self.link.mission['items'])-2:
                 self._stop('Vehicle disarmed before completing the task',state='FAILED',hold=False)
                 return None
@@ -389,10 +435,39 @@ class Companion:
         elif kind == 'goto':
             local = t['local_ned']
             complete = bool(local and math.dist(local,enu_to_ned((p['east_m'],p['north_m'],p['altitude_m']))) <= 1)
-        elif kind in ('land','return_land','mission'):
+        elif kind in ('land','return_land','mission','precision_land'):
             complete = t['landed'] is True and not t['armed'] and now-task['_started']>3
             if kind == 'mission':
                 complete = complete and t.get('mission_item_reached',-1) >= len(self.link.mission['items'])-2
+            if kind=='precision_land' and not complete:
+                vision=self.vision.snapshot();obs=vision.get('observation')
+                fresh=bool(obs and vision['state']=='fresh' and obs['camera_id']=='down' and obs['estimate'] and obs['geometry_valid'])
+                if task['_vision_epoch'] is not None and obs and task['_vision_epoch']!=obs['source_epoch']:
+                    self._stop('Landing camera source changed; explicit restart required');return None
+                if fresh:
+                    task['_vision_epoch']=obs['source_epoch']
+                    estimate=obs['estimate'];body=estimate['body_frd_m']
+                    fresh=estimate['uncertainty_m']<=.35 and body[2]>0
+                if fresh:
+                    task['_last_landing_estimate']=estimate
+                    task['_last_landing_seen']=obs['receive_time']
+                    key=(obs['source_epoch'],obs['frame_id'])
+                    if key!=task['_last_landing_frame']:
+                        self.link.landing_target(body,estimate['distance_m'])
+                        task['_last_landing_frame']=key
+                    range_m=t.get('rangefinder_m');range_at=t.get('rangefinder_at')
+                    if task['phase']=='LANDING' and range_m is not None and range_at and now-range_at<.5 and range_m<=self.profile['precision_landing']['final_descent_range_m'] and math.hypot(*body[:2])<.3:
+                        task.update(phase='FINAL_DESCENT',reason='Centered final descent below 2 m; FC owns landing and target-loss policy')
+                elif task['phase']!='FINAL_DESCENT':
+                    # A missed detection sends no new target packet. Give the FC's
+                    # estimator at most the observation TTL to bridge a brief gap.
+                    if now-task.get('_last_landing_seen',0)<=self.profile['frame_timeout_s']:
+                        return None
+                    self._stop('Landing marker lost above final descent; requesting BRAKE');return None
+                if task['phase']=='ACQUIRING' and now-task['_started']>=3:
+                    task['_initial_mode']=t['mode']
+                    command=self.link.command('land');task['_command_id']=command['command_id']
+                    task.update(phase='LANDING',reason='Image pose stream acquired; FC LAND controls descent')
         elif kind == 'follow':
             vision = self.vision.snapshot()
             obs = vision.get('observation')
@@ -426,7 +501,12 @@ class Companion:
         if self.authority.lease:
             t = self.link.telemetry
             task_mode = self.active_task['kind'] if self._task_active() else None
-            allowed = ('GUIDED','AUTO','LAND','RTL') if task_mode in ('land','return_land','mission') else ('GUIDED',)
+            desired={'land':'LAND','return_land':'RTL','mission':'AUTO'}.get(task_mode,'GUIDED')
+            if task_mode=='precision_land' and self.active_task.get('phase')!='ACQUIRING':desired='LAND'
+            allowed={desired}
+            command=self.link.commands.get(self.active_task.get('_command_id')) if self._task_active() else None
+            if command and command['state'] in ('pending','accepted') and now-command['requested_at']<2:
+                allowed.add(self.active_task.get('_initial_mode'))
             if not self.link.ready():
                 self._stop('Autopilot heartbeat stale',hold=False)
             elif t['mode'] not in allowed:
@@ -460,7 +540,7 @@ class Companion:
                 intention = (0.,0.,0.,0.)
             # Do not send velocity setpoints over goto/takeoff or AUTO/LAND control.
             kind = self.active_task['kind'] if lease['source']=='TASK' and self.active_task else None
-            if kind not in ('goto','takeoff_hold','mission','land','return_land'):
+            if kind not in ('goto','takeoff_hold','mission','land','return_land','precision_land'):
                 altitude = self.link.telemetry['altitude_relative_m']
                 if altitude is not None:
                     vertical = intention[2]
@@ -501,7 +581,8 @@ class Companion:
         with self.lock:
             return dict(profile=copy.deepcopy(self.profile),telemetry=self.link.snapshot(),authority=self.authority.public(),
                         task=self._public_task(self.active_task) if self.active_task else None,
-                        mission=self.link.mission_status(),vision=self.vision.snapshot(),trail=list(self.trail),
+                        mission=self.link.mission_status(),landing_commission=self.link.parameters.public(),
+                        simulation_faults=dict(**self.link.faults.status(),mavlink_blackout=self.link.blackout),vision=self.vision.snapshot(),trail=list(self.trail),
                         companion=dict(loop_hz=round(self.loop_hz,1),error=self.last_error,journal_error=self.journal.error,
                                        session_id=self.journal.session,queue_size=self.inbox.qsize(),
                                        rss_mb=int(Path('/proc/self/statm').read_text().split()[1])*4096/1024/1024),sim_paused=self.sim_paused,

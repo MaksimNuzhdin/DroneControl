@@ -20,6 +20,6 @@
     "sim_major": 8,
     "transport_major": 13,
     "msgs_major": 10,
-    "compatibility": "Candidate pairing; rendered acceptance has not run"
+    "compatibility": "Locally built plugin; actual JSON-physics flight and four-waypoint mission passed on Gazebo sim 8.15.0. Full acceptance remains incomplete."
   }
 }
