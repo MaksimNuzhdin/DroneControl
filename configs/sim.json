@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "sim-local",
+  "name": "Local SITL / Gazebo",
+  "environment": "SIM",
+  "endpoint": "udpin:127.0.0.1:14550",
+  "baudrate": 115200,
+  "vehicle_sysid": 1,
+  "vehicle_compid": 1,
+  "source_sysid": 255,
+  "source_compid": 191,
+  "camera_source": "gazebo",
+  "camera_id": "front",
+  "origin": {"latitude": -35.363261, "longitude": 149.165230, "altitude_amsl_m": 584},
+  "limits": {"horizontal_mps": 2, "vertical_mps": 1, "yaw_radps": 0.5235987756, "acceleration_mps2": 2, "radius_m": 100, "min_altitude_m": 5, "max_altitude_m": 20},
+  "camera": {"width": 1280, "height": 720, "hfov_rad": 1.0471975512, "calibrated": false, "distortion": [0,0,0,0,0], "body_from_optical": [[0,0,1],[1,0,0],[0,1,0]]},
+  "lease_ttl_s": 0.3,
+  "telemetry_timeout_s": 2,
+  "frame_timeout_s": 0.5
+}

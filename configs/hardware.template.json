@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "hardware-template",
+  "name": "Hardware \u2014 configure before connecting",
+  "environment": "HW",
+  "endpoint": "/dev/serial/by-id/CONFIGURE_DEVICE",
+  "baudrate": 115200,
+  "vehicle_sysid": 1,
+  "vehicle_compid": 1,
+  "source_sysid": 255,
+  "source_compid": 191,
+  "camera_source": "pi",
+  "camera_id": "front",
+  "origin": {
+    "latitude": 0,
+    "longitude": 0,
+    "altitude_amsl_m": 0
+  },
+  "limits": {
+    "horizontal_mps": 1,
+    "vertical_mps": 0.5,
+    "yaw_radps": 0.3,
+    "acceleration_mps2": 1,
+    "radius_m": 30,
+    "min_altitude_m": 5,
+    "max_altitude_m": 10
+  },
+  "camera": {
+    "width": 1280,
+    "height": 720,
+    "hfov_rad": 1.0471975512,
+    "calibrated": false,
+    "distortion": [
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "body_from_optical": [
+      [
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ]
+    ]
+  },
+  "lease_ttl_s": 0.3,
+  "telemetry_timeout_s": 2,
+  "frame_timeout_s": 0.5,
+  "camera_endpoint": "http://camera.local:8081"
+}

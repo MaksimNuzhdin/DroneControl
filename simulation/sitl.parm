@@ -1,0 +1,40 @@
+# SIM only. Never load this file into a hardware flight controller.
+SYSID_THISMAV 1
+SYSID_MYGCS 255
+ARMING_CHECK 1
+FS_GCS_ENABLE 1
+FS_GCS_TIMEOUT 5
+GUID_TIMEOUT 1
+FENCE_ENABLE 1
+FENCE_TYPE 3
+FENCE_RADIUS 100
+FENCE_ALT_MAX 25
+FENCE_ACTION 1
+WPNAV_SPEED 200
+WPNAV_SPEED_UP 100
+WPNAV_SPEED_DN 100
+PILOT_SPEED_UP 100
+RTL_ALT 1000
+RTL_ALT_FINAL 0
+LAND_SPEED 50
+FLTMODE1 0
+FLTMODE2 2
+FLTMODE3 5
+FLTMODE4 5
+FLTMODE5 6
+FLTMODE6 9
+SIM_SPEEDUP 1
+# Disable optional SITL display windows; this does not disable flight checks.
+OSD_TYPE 0
+NTF_LED_TYPES 0
+SIM_LED_LAYOUT 0
+FRAME_CLASS 1
+FRAME_TYPE 1
+MOT_PWM_MIN 1100
+MOT_PWM_MAX 1900
+# Candidate internal-SITL stop-response tuning. Retain failed baseline reports.
+# This parameter is never written to HW; rendered Gazebo tuning remains unverified.
+PSC_VELXY_P 3
+# Explicitly confirmed mission start replaces raising a virtual RC throttle.
+# Bit 1 permits AUTO takeoff without an RC throttle gesture; pre-arm checks stay enabled.
+AUTO_OPTIONS 2
