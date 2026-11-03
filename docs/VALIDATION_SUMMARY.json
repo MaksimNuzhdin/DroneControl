@@ -2,10 +2,10 @@
   "implementation_date": "2026-11-03",
   "software_checks": {
     "unit": 29,
-    "integration": 19,
+    "integration": 21,
     "cameradrone": 19
   },
-  "software_total": 67,
+  "software_total": 69,
   "software_runs": [
     {
       "name": "unit",

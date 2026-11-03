@@ -63,6 +63,7 @@ def validate_profile(value):
     fields(value, ('version', 'id', 'name', 'environment', 'endpoint', 'baudrate', 'vehicle_sysid', 'vehicle_compid',
                    'source_sysid', 'source_compid', 'camera_source', 'camera_id', 'origin', 'limits', 'camera',
                    'lease_ttl_s', 'telemetry_timeout_s', 'frame_timeout_s'),('camera_endpoint',))
+    integer(value['version'],'version',1,1)
     if value['version'] != 1 or value['environment'] not in ('SIM', 'HW'):
         raise ValueError('Expected profile version 1 and SIM or HW environment')
     if not isinstance(value['id'], str) or not re.fullmatch(r'[a-z0-9-]{1,64}', value['id']):

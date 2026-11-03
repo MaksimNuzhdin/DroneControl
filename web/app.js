@@ -10,7 +10,8 @@ const clockFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',
 const $ = id => document.getElementById(id);
 let state=null,profiles=[],waypoints=[],lease=null,sequence=0,keys=new Set(),sending=false;
 let replay=null,replayRows=[],recording=false,roi=null,drag=null,activeTab='route',eventCursor=0;
-let videoSource=null,pollBusy=false;
+let videoSource=null,pollBusy=false,previewFailed=false;
+$('video').onerror=()=>{previewFailed=true;$('video').hidden=true;};
 const owner=crypto.randomUUID();
 const headers={'Content-Type':'application/json','X-Camera-Client':'1','X-DroneControl-Client':'1'};
 function notice(message,error=false){
@@ -140,7 +141,7 @@ async function slowPoll(){if(replay)return;try{
   $('video-badge').textContent=camera.source?.kind==='simulator'?TEXT.lab:fresh?'● LIVE · '+camera.source.kind.toUpperCase():age===null?'NO SIGNAL':TEXT.stale;$('video-badge').className='video-badge'+(fresh?'':' stale');
   $('camera-name').textContent='/ '+(health.gazebo_camera.camera_id || camera.source?.kind || 'unknown').toUpperCase();$('frame-info').textContent=`Frame ${health.gazebo_camera.frame_id || '—'} · age ${scalar(age,0)} ms`;
   $('camera-rates').textContent=`Source ${scalar(camera.capture_fps)} / preview ${scalar(camera.preview_fps)} FPS`;
-  if(camera.source_epoch!==videoSource){videoSource=camera.source_epoch;$('video').src='/stream.mjpg?generation='+encodeURIComponent(videoSource);}
+  if(camera.source_epoch!==videoSource || fresh && previewFailed){videoSource=camera.source_epoch;previewFailed=false;$('video').src='/stream.mjpg?generation='+encodeURIComponent(videoSource)+'&retry='+Date.now();}
   $('video').hidden=!fresh;$('video-empty-title').textContent=age!==null?'Video is stale':TEXT.noVideo;
   $('video-empty-message').textContent=health.gazebo_camera.error ? 'Gazebo camera transport is unavailable. Complete simulation setup and start a prepared world.' : 'No fresh onboard frame. Follow is inhibited until a new observation is validated.';
   $('sim-state').textContent=sim.running?`${sim.scenario.world.toUpperCase()} · ${sim.scenario.sitl_only?'SITL ONLY / NO RENDERED CAMERA':'Gazebo + SITL'} · seed ${sim.scenario.seed}`:'Rendered simulation not running';

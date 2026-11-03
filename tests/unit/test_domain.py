@@ -19,7 +19,7 @@ class DomainTests(unittest.TestCase):
             self.assertAlmostEqual(actual,expected,places=5)
 
     def test_profile_rejects_nonfinite_unknown_secrets_and_broadcast(self):
-        for key,value in [('endpoint','udpin:0.0.0.0:14550'),('endpoint','udpin:10.0.0.5:14550'),('endpoint','/dev/ttyUSB0'),('vehicle_sysid',True),('name',''),('token','secret')]:
+        for key,value in [('version',True),('endpoint','udpin:0.0.0.0:14550'),('endpoint','udpin:10.0.0.5:14550'),('endpoint','/dev/ttyUSB0'),('vehicle_sysid',True),('name',''),('token','secret')]:
             with self.subTest(key=key,value=value):
                 profile=copy.deepcopy(self.profile);profile[key]=value
                 with self.assertRaises(ValueError):validate_profile(profile)

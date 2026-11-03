@@ -93,3 +93,18 @@ class CameraApiTests(unittest.TestCase):
         self.assertEqual(response.status_code,200,response.get_data(as_text=True))
         self.assertIn('processes',response.get_json())
         self.assertIn('camera',response.get_json())
+
+    def test_09_sim_description_does_not_probe_inactive_hardware(self):
+        from unittest.mock import patch
+        with patch('socket.getaddrinfo',side_effect=AssertionError('SIM must not resolve inactive Pi')):
+            description=self.manager.describe()
+        self.assertEqual(description['mode'],'gazebo')
+        self.assertIsNone(description['ground_ip'])
+
+    def test_10_event_cursor_from_old_session_does_not_hide_new_events(self):
+        response=self.client.get('/api/v1/drone/events?after=999999',buffered=False)
+        try:
+            chunks=iter(response.response)
+            self.assertIn(b'event: snapshot',next(chunks))
+            self.assertIn(b'event: startup',next(chunks))
+        finally:response.close()

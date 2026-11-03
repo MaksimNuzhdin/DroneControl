@@ -74,7 +74,7 @@ def create_companion_app(companion, token):
     @app.get('/events')
     def events():
         after = integer(max(int(request.args.get('after','0')),int(request.headers.get('Last-Event-ID','0'))),'after',0,2**53-1)
-        return jsonify(events=companion.journal.since(after),sequence=companion.journal.sequence)
+        return jsonify(events=companion.journal.since(after),sequence=companion.journal.sequence,session_id=companion.journal.session)
 
     @app.post('/operations/<operation>')
     def operation(operation):
@@ -259,11 +259,19 @@ def create_ground_app(directory, companion_url, token, start_camera=True):
             try:
                 with requests.get(companion_url+'/state',headers={'X-Companion-Token':token},timeout=1) as r:
                     r.raise_for_status()
-                    yield 'event: snapshot\ndata: '+json.dumps(r.json())+'\n\n'
+                    snapshot=r.json()
+                    current_session=snapshot['companion']['session_id']
+                    if cursor>snapshot['event_sequence']:cursor=0
+                    yield 'event: snapshot\ndata: '+json.dumps(snapshot)+'\n\n'
                 while True:
                     with requests.get(companion_url+'/events',params={'after':cursor},headers={'X-Companion-Token':token},timeout=1) as r:
                         r.raise_for_status()
                         data = r.json()
+                    if data.get('session_id')!=current_session:
+                        cursor=0
+                        current_session=data.get('session_id')
+                        yield 'event: unavailable\ndata: {"reason":"Companion session changed; reconnect for a fresh snapshot"}\n\n'
+                        break
                     for event in data['events']:
                         cursor = event['sequence']
                         yield f'id: {cursor}\nevent: {event["type"]}\ndata: '+json.dumps(event)+'\n\n'

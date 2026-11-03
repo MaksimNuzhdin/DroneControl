@@ -63,7 +63,7 @@ index 954cd56..8076a06 100644
  
  
 diff --git a/camera_app/host_services.py b/camera_app/host_services.py
-index 6103f6a..d551097 100644
+index 6103f6a..d06e966 100644
 --- a/camera_app/host_services.py
 +++ b/camera_app/host_services.py
 @@ -41,7 +41,7 @@ def validate_camera_url(value):
@@ -94,7 +94,24 @@ index 6103f6a..d551097 100644
          elif saved.get('mode')=='replay':
              try:self.offline.switch('replay',saved.get('input_id'));self.mode='replay'
              except ValueError:pass
-@@ -102,7 +103,7 @@ class CameraManager:
+@@ -78,10 +79,12 @@ class CameraManager:
+ 
+     def describe(self):
+         ground_ip=None
+-        try:
+-            with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as route:
+-                route.connect((urlparse(self.camera_url).hostname,8081));ground_ip=route.getsockname()[0]
+-        except OSError:pass
++        # Offline/external descriptions must not resolve or probe an inactive Pi.
++        if self.mode=='pi':
++            try:
++                with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as route:
++                    route.connect((urlparse(self.camera_url).hostname,8081));ground_ip=route.getsockname()[0]
++            except OSError:pass
+         return dict(ground_ip=ground_ip,mode=self.mode,epoch=self.generation,camera_url=self.camera_url,
+                     inputs=self.library.list(),profiles=[dict(id=k,**v) for k,v in self.profiles.items()],
+                     source_name='Raspberry Pi camera' if self.mode=='pi' else self.offline.source['name'])
+@@ -102,7 +105,7 @@ class CameraManager:
          if not isinstance(values,dict) or set(values)-{'mode','input_id','camera_url'}:
              raise ValueError('Source accepts mode, input_id and camera_url')
          mode=values.get('mode')
@@ -104,7 +121,7 @@ index 6103f6a..d551097 100644
          # Check before changing local state; a failed switch must leave the current source intact.
          if mode=='replay':self.library.get(values.get('input_id'))
 diff --git a/camera_app/offline.py b/camera_app/offline.py
-index f153c2c..ca6a948 100644
+index f153c2c..44eb2a6 100644
 --- a/camera_app/offline.py
 +++ b/camera_app/offline.py
 @@ -25,8 +25,13 @@ HARDWARE_SETTINGS={'AeEnable','ExposureTime','AnalogueGain','ExposureValue','Awb
@@ -178,8 +195,9 @@ index f153c2c..ca6a948 100644
                      if now-last_analysis>.12:
                          self.analysis_frame=cv2.resize(frame,(640,360));self.analysis_frame_at=now;last_analysis=now
 -                    target=self.settings['preview_fps'] if self.stream_clients else min(2,self.settings['preview_fps'])
+-                    if now-last_preview>=1/target-.002:
 +                    target=self.settings['preview_fps'] if self.stream_clients or (self.external_source and self.source['kind']==self.external_source.kind) else min(2,self.settings['preview_fps'])
-                     if now-last_preview>=1/target-.002:
++                    if self.jpeg is None or now-last_preview>=1/target-.002:
                          ok,jpeg=cv2.imencode('.jpg',frame,[cv2.IMWRITE_JPEG_QUALITY,self.settings['jpeg_quality']])
                          if ok:
 -                            self.jpeg=jpeg.tobytes();self.preview_sequence+=1;self.preview_times.append(now)

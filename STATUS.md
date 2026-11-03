@@ -29,7 +29,7 @@ English is used for the application, source, documentation and reports. The orig
 - Four-point mission: **PASS**, 106.8 s, actual SITL takeoff, waypoint events, RTL and observed touchdown/disarm; `artifacts/sitl-four-point-mission-confirmed-auto.json`.
 - Independent virtual RC: **PASS**, 47.3 s, actual FC LOITER takeover and 10 s without restoring GUIDED, followed by normal landing; `artifacts/sitl-virtual-rc.json`. Physical RC NOT RUN.
 - Keyboard lease expiry: authority revocation passes. Physical stop response: **FAIL**, about 0.31 m/s near the three-second threshold; `artifacts/sitl-tuned-flight.json`. Earlier failed baselines are preserved.
-- **67 software checks PASS**: 29 unit/keyboard, 19 integration and 19 CameraDrone regression tests. Exact results are retained in `docs/VALIDATION_SUMMARY.json` and local acceptance logs.
+- **69 software checks PASS**: 29 unit/keyboard, 21 integration and 19 CameraDrone regression tests. Exact results are retained in `docs/VALIDATION_SUMMARY.json` and local acceptance logs.
 - Abrupt companion crash: **PASS**, 85.3 s including settling/takeoff, identity-verified SIGKILL, independently observed FC RTL/disarm and restart without restored connection/task/lease; `artifacts/sitl-companion-crash.json`. The initial failed graceful-stop experiment is retained separately.
 
 ## Full acceptance ledger
