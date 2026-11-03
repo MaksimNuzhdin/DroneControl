@@ -69,7 +69,14 @@ def main(suite='core'):
         ledger[key].update(result='PASS' if all(passed(name) for name in names) else 'NOT RUN',reason=reason,artifacts=['artifacts/'+name for name in names])
     mark('A01',['gazebo-clean-offline.json'],'Clean source checkout/bootstrap and prepared offline rendered restart are a separate lifecycle check')
     mark('A02',['gazebo-flight.json'],'Actual Gazebo JSON-physics takeoff, translation, yaw with onboard image changes, HOLD and observed landing/disarm')
-    mark('A04',['gazebo-command-load.json','gazebo-ui-refresh.json'],'Measured localhost command request latency during recording/CV and actual browser DOM state refresh')
+    latency=evidence('gazebo-command-load.json') or {}
+    refresh=evidence('gazebo-ui-refresh.json') or {}
+    if latency and refresh:
+        measured=bool(latency.get('requests',0)>=20 and latency.get('recording_active') and latency.get('cv_active')
+            and isinstance(latency.get('p95_ms'),(int,float)) and 0<latency['p95_ms']<500
+            and isinstance(refresh.get('refresh_hz'),(int,float)) and refresh['refresh_hz']>=5
+            and refresh.get('end',{}).get('time',0)-refresh.get('start',{}).get('time',0)>=10000)
+        ledger['A04'].update(result='PASS' if measured else 'FAIL',reason='Measured localhost command request p95 <500 ms during recording/CV and actual browser DOM state refresh >=5 Hz over at least ten seconds',artifacts=['artifacts/gazebo-command-load.json','artifacts/gazebo-ui-refresh.json'])
     stop_files=['gazebo-flight.json','gazebo-browser-release.json','gazebo-browser-close.json','gazebo-ground-crash.json']
     if all(passed(name) for name in stop_files):
         ledger['A05'].update(reason='Rendered expiry, actual key release/tab close and ground/network loss passed. Native desktop focus/visibility-loss stimulus is still required',artifacts=['artifacts/'+name for name in stop_files])
