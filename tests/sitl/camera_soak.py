@@ -16,6 +16,7 @@ p.add_argument('--mixed',action='store_true',help='Require 30 min, one companion
 p.add_argument('--output',type=Path,default=Path('artifacts/gazebo-camera-soak.json'))
 a=p.parse_args()
 base='http://127.0.0.1:8766';rows=[];failures=[];started=time.monotonic()
+last_progress=started
 cpu_previous={}
 def resources(now):
     result={}
@@ -45,6 +46,15 @@ while time.monotonic()-started<a.warmup+a.duration:
                 task=state['task'],world=sim['scenario'],telemetry=state['telemetry'],resources=resources(began)))
     except (requests.RequestException,ValueError,KeyError) as exc:
         if began-started>=a.warmup:failures.append(dict(elapsed_s=began-started,error=str(exc)))
+    if began-last_progress>=30:
+        last_progress=began
+        progress=dict(elapsed_s=began-started,measurement_s=max(0,began-started-a.warmup),samples=len(rows),api_errors=len(failures))
+        if rows:
+            progress.update(source_fps_mean=float(np.mean([r['camera']['source_fps'] for r in rows])),
+                rtf_mean=float(np.mean([r['rtf'] for r in rows if r['rtf'] is not None])),
+                queue_max=max(r['camera']['queue_size'] for r in rows),resources=rows[-1]['resources'])
+        a.output.parent.mkdir(exist_ok=True,parents=True)
+        temporary=a.output.with_suffix('.progress.tmp');temporary.write_text(json.dumps(progress,indent=2));temporary.replace(a.output.with_suffix('.progress.json'))
     time.sleep(max(.01,.5-(time.monotonic()-began)))
 
 def mean(key):

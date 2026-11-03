@@ -16,7 +16,7 @@ The application, source and documentation are in English. The original Russian s
 
 | Scenario | Current result |
 | --- | --- |
-| Software regression | **78 PASS**: 38 unit/keyboard, 21 integration, 19 CameraDrone |
+| Software regression | **80 PASS**: 39 unit/keyboard, 22 integration, 19 CameraDrone |
 | Rendered manual flight | **PASS**: takeoff, translation, yaw with corresponding image changes, HOLD, landing/disarm |
 | Rendered 2 m/s stopping | **PASS**, below 0.3 m/s in **1.88 s** after intention expiry |
 | Actual browser key release / tab close | **PASS**, stop in **1.73 / 1.62 s** |

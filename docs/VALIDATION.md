@@ -41,7 +41,7 @@ The rendering evidence runner exits 2 while any full acceptance gate remains inc
 
 ## Software regression
 
-**78 checks passed:** 38 unit/keyboard, 21 integration and 19 unchanged CameraDrone regression tests. Tests cover frame transforms and finite/range validation, actual two-stick JavaScript mapping, authority TTL/generations/order, two-client conflict, command idempotency and ACK/observation, mission protocol/readback/retries, bounded camera queues, exact JPEG metadata, stalled-source freshness, geometry invalidation, camera-generation races, read-only replay, secret isolation, HTTP guards and pseudoterminal MAVLink parsing.
+**80 checks passed:** 39 unit/keyboard, 22 integration and 19 unchanged CameraDrone regression tests. Tests cover frame transforms and finite/range validation, actual two-stick JavaScript mapping, authority TTL/generations/order, two-client conflict, command idempotency and ACK/observation, mission protocol/readback/retries, bounded camera queues, exact JPEG metadata, stalled-source freshness, geometry invalidation, camera-generation races, read-only replay, secret isolation, HTTP guards and pseudoterminal MAVLink parsing.
 
 New coverage includes bounded PLND readback, wrong-FC filtering, SIM parameter original-value retention/readback/restore, disconnect cancellation, a real rendered marker fixture that exposed range bias, and separate nadir intrinsics. CameraDrone regression includes local H.264/RTP encode/decode, MP4/sidecars, snapshots, replay, presets and lazy hardware imports. Physical Pi/RF tests are excluded.
 

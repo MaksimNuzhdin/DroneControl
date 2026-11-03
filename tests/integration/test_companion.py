@@ -111,6 +111,15 @@ class CompanionTests(unittest.TestCase):
         self.service.profile['environment']='SIM'
         with self.assertRaises(Conflict):self.service.submit('task_start',dict(kind='precision_land',confirmed=True,request_id='landing-1'))
 
+    def test_reset_cancels_a_paused_task_and_forbids_resuming_it(self):
+        task=self.follow()
+        self.service.submit('task_pause',dict(task_id=task['task_id']))
+        self.assertEqual(self.service.snapshot()['task']['state'],'PAUSED')
+        self.service.submit('simulation_event',dict(event='reset'))
+        self.assertEqual(self.service.snapshot()['task']['state'],'CANCELLED')
+        self.assertIsNone(self.service.authority.lease)
+        with self.assertRaises(Conflict):self.service.submit('task_resume',dict(task_id=task['task_id'],confirmed=True))
+
     def test_rejected_payload_does_not_consume_sequence(self):
         lease=self.acquire()
         base=dict(token=lease['token'],generation=lease['generation'],sequence=1)

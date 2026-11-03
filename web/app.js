@@ -99,7 +99,9 @@ addEventListener('blur',()=>{keys.clear();if(lease)releaseKeyboard();});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();if(lease)releaseKeyboard();}});
 addEventListener('pagehide',()=>{if(!lease)return;fetch('/api/v1/drone/lease/release',{method:'POST',headers,keepalive:true,body:JSON.stringify({token:lease.token,generation:lease.generation,sequence:++sequence})}).catch(()=>{});lease=null;});
 setInterval(async()=>{
-  if(lease&&(document.hidden||!document.hasFocus())){await releaseKeyboard();return;}
+  const windowFocused=document.hasFocus(),documentHidden=document.hidden;
+  $('keyboard-toggle').dataset.windowFocused=String(windowFocused);$('keyboard-toggle').dataset.documentHidden=String(documentHidden);
+  if(lease&&(documentHidden||!windowFocused)){await releaseKeyboard();return;}
   const active=lease && keys.has('Space') && !editable(document.activeElement);$('deadman').classList.toggle('active',Boolean(active));
   if(!lease || sending || replay)return;sending=true;const old=lease;
   try{await api('/api/v1/drone/intentions',{token:old.token,generation:old.generation,sequence:++sequence,intention:DroneControls.intention(keys,$('keyboard-scheme').value,Boolean(active))});}catch(error){if(lease===old){lease=null;keys.clear();notice(error.message,true);}}finally{sending=false;}

@@ -303,8 +303,10 @@ class Companion:
             if p['event'] not in ('pause','resume','reset','camera_changed','geometry_changed','freeze_video'):
                 raise ValueError('Unknown simulation event')
             self.sim_paused = p['event'] == 'pause' if p['event'] in ('pause','resume','reset') else self.sim_paused
-            self._stop('Simulation event: '+p['event'])
+            self._stop('Simulation event: '+p['event'],state='CANCELLED' if p['event']=='reset' else 'PAUSED')
             if p['event']=='reset':
+                if self.active_task and self.active_task['state']=='PAUSED':
+                    self._task_state('CANCELLED','Simulation reset invalidated this task; create a new task')
                 self.link.parameters.reset()
                 self.link.faults.reset()
                 self.link.mission=None

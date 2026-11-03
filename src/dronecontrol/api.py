@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import sys
+import threading
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -382,5 +383,19 @@ def create_ground_app(directory, companion_url, token, start_camera=True):
             raise Conflict('Virtual RC is restricted to the fixed isolated SIM endpoint')
         return jsonify(virtual_rc.submit(request.get_json()))
 
-    frames.reset_callback = lambda reason: None  # Epoch changes are detected by the independent companion reader.
+    rewind=threading.Event()
+    def relay_rewind():
+        while True:
+            rewind.wait();rewind.clear()
+            for attempt in range(3):
+                try:
+                    notify('reset')
+                    break
+                except requests.RequestException:
+                    if attempt==2:app.logger.warning('Could not relay simulation clock rewind; inspect companion health')
+                    else:time.sleep(.2)
+    # One coalescing relay keeps private HTTP off the native sensor callback and
+    # invalidates manual authority as well as visual tasks on external rewind.
+    frames.reset_callback=lambda reason:rewind.set() if reason=='Simulation clock rewound' else None
+    if start_camera:threading.Thread(target=relay_rewind,daemon=True,name='simulation-rewind-relay').start()
     return app

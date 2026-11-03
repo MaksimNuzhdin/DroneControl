@@ -100,7 +100,7 @@ Camera Studio preserves the embedded CameraDrone source controls, presets, previ
 
 ## Worlds, receiver takeover and replay
 
-The supplied offline worlds are Field, Urban and Landing. Stop the current simulation before starting another. World changes require no active task/lease; pause/reset revoke authority and do not automatically resume it. The Urban scene provides buildings for visual occlusion. Simulator Start is a lifecycle operation, not a flight command.
+The supplied offline worlds are Field, Urban and Landing. Stop the current simulation before starting another. World changes require no active task/lease; pause/reset revoke authority and do not automatically resume it. Reset restarts the owned Gazebo/SITL scene with the same seed, cancels old tasks and requires fresh navigation and commissioning. The Urban scene provides buildings for visual occlusion. Simulator Start is a lifecycle operation, not a flight command.
 
 **Virtual RC → LOITER** exercises an independent simulated receiver. Observed RC mode takeover ends application task/keyboard control. **Release RC** releases the virtual input; it does not restore GUIDED or a previous task. This test does not establish physical receiver readiness.
 

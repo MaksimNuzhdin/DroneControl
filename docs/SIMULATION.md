@@ -67,3 +67,5 @@ The FC's raw-sensor precision-landing estimator is selected for the external PnP
 oscillations from a 1 m offset and were retained as failed artifacts. Changing a
 reviewed precision profile requires a disarmed profile save/reconnect and a fresh
 FC readback; it never silently carries commissioning into another configuration.
+
+Project Reset recreates the owned Gazebo/SITL processes with the same world and seed. Harmonic in-place reset was observed to lose contact publishers, so it is not used for the application Reset action. An external simulation-clock rewind is relayed through a bounded worker to invalidate companion authority, mission readback and landing commissioning without blocking the native camera callback. Use project Reset before continuing after an external rewind.

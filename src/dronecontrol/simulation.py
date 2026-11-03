@@ -127,4 +127,12 @@ class SimulationController:
         return self._control()
 
     def reset(self):
-        return self._control(reset=True)
+        status=self.status()
+        if not status['running'] or status['scenario']['sitl_only']:
+            raise Conflict('A running Gazebo world is required')
+        scenario=dict(status['scenario'])
+        # Harmonic's in-place reset can leave contact publishers unavailable.
+        # Recreate every owned sensor/physics/FC process for a coherent epoch.
+        self.stop()
+        result=self.start(**scenario)
+        return dict(result,state='reset',reason='Fresh SIM generation; wait for telemetry and sensors before new control')

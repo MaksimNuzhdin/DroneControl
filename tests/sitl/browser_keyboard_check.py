@@ -16,7 +16,8 @@ claim()
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('--scenario',choices=('release','close','blur','hidden'),required=True);a=p.parse_args()
 b='http://127.0.0.1:8766';h={'X-DroneControl-Client':'1','X-Camera-Client':'1'}
 event=ROOT/'runtime/browser-input-event.json';event.unlink(missing_ok=True)
-stage=ROOT/'runtime/browser-check-stage.json';stage.write_text(json.dumps(dict(state='preflight',scenario=a.scenario)));samples=[];started=time.monotonic();error=None;measured={}
+stage=ROOT/'runtime/browser-check-stage.json';stage.write_text(json.dumps(dict(state='preflight',scenario=a.scenario)));samples=[];started=time.monotonic();error=None;measured={};unavailable=None;stimulus_verified=False
+class StimulusUnavailable(Exception):pass
 def get(path):
  r=requests.get(b+path,timeout=2);r.raise_for_status();return r.json()
 def post(path,payload):
@@ -51,11 +52,15 @@ try:
   if time.monotonic()>end:raise AssertionError('Browser event marker not received')
   time.sleep(.03)
  marked=json.loads(event.read_text());assert marked['scenario']==a.scenario
+ if a.scenario in ('blur','hidden'):
+  if marked.get('stimulus_verified') is not True:raise StimulusUnavailable(marked.get('reason','Native browser lifecycle transition was not delivered'))
+  stimulus_verified=True
  elapsed=time.time()-marked['wall_time_ms']/1000;event_at=time.monotonic()-elapsed
  if a.scenario!='release':wait(lambda s:s['authority']['source']=='NONE',1)
  stopped=wait(lambda s:speed(s)<.3,max(.01,3-(time.monotonic()-event_at)))
  measured=dict(stop_delay_s=time.monotonic()-event_at,final_mps=speed(stopped),scenario=a.scenario)
  assert measured['stop_delay_s']<=3,measured
+except StimulusUnavailable as exc:unavailable=str(exc)
 except Exception as exc:error=f'{type(exc).__name__}: {exc}'
 finally:
  try:
@@ -63,8 +68,11 @@ finally:
    command('land');wait(lambda s:s['telemetry']['landed'] and not s['telemetry']['armed'],90)
  except Exception as exc:
   if not error:error='Cleanup: '+str(exc)
- result=dict(result='FAIL' if error else 'PASS',reason=error,elapsed_s=time.monotonic()-started,measured=measured,samples=samples)
+ result=dict(result='FAIL' if error else 'NOT RUN' if unavailable else 'PASS',reason=error or unavailable,elapsed_s=time.monotonic()-started,measured=measured,stimulus_verified=stimulus_verified,samples=samples)
  (ROOT/'artifacts'/('gazebo-browser-'+a.scenario+'.json')).write_text(json.dumps(result,indent=2))
+ if result['result']=='PASS' and stimulus_verified:
+  (ROOT/'artifacts/gazebo-browser-focus-verified.json').write_text(json.dumps(result,indent=2))
  stage.write_text(json.dumps(dict(state='done',scenario=a.scenario,result=result['result'])))
  print(json.dumps({k:v for k,v in result.items() if k!='samples'},indent=2))
 if error:raise SystemExit(1)
+if unavailable:raise SystemExit(2)
