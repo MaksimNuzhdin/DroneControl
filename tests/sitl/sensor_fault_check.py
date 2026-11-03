@@ -23,7 +23,12 @@ def refresh(s):
  global sequence
  if lease and s['authority']['source']=='KEYBOARD':
   sequence+=1
-  post('/api/v1/drone/intentions',dict(token=lease['token'],generation=lease['generation'],sequence=sequence,intention=dict(frame='BODY_FRD',forward=0,right=0,down=0,yaw_rate=0,deadman=True)))
+  try:
+   post('/api/v1/drone/intentions',dict(token=lease['token'],generation=lease['generation'],sequence=sequence,intention=dict(frame='BODY_FRD',forward=0,right=0,down=0,yaw_rate=0,deadman=True)))
+  except AssertionError as exc:
+   # The health watchdog can revoke between the state read and this request.
+   if 'Expired or superseded control lease' not in str(exc) or state()['authority']['source']!='NONE':raise
+   checks['revocation_race_rejected_safely']=True
 def wait(predicate,seconds=30,maintain=False):
  end=time.monotonic()+seconds
  while time.monotonic()<end:

@@ -36,7 +36,9 @@ if subprocess.run(['git','apply','--reverse','--check',str(patch)],cwd=camera,ca
     run(['git','apply',str(patch)],camera)
 if args.simulation or args.sitl:
     autopilot=prepare('ardupilot')
-    run(['git','submodule','update','--init','--recursive'],autopilot)
+    # SITL needs these two modules. Do not fetch unrelated embedded RTOS / DDS
+    # source trees when preparing the explicitly selected simulator target.
+    run(['git','submodule','update','--init','--recursive','--','modules/mavlink','modules/gtest'],autopilot)
     run([sys.executable,'waf','configure','--board','sitl'],autopilot)
     run([sys.executable,'waf','copter','-j4'],autopilot)
 if args.simulation:
