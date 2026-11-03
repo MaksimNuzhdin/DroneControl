@@ -133,7 +133,7 @@ finally:
    command('land');wait(lambda s:s['telemetry']['landed'] and not s['telemetry']['armed'],90)
  except Exception as exc:
   if not error:error='Cleanup failed: '+str(exc)
- result=dict(result='FAIL' if error else 'PASS',reason=error,touchdown_error_m=touchdown,
+ result=dict(result='FAIL' if error else 'PASS',reason=error,scenario=sim.get('scenario') if 'sim' in globals() else None,touchdown_error_m=touchdown,
   touchdown_source='Independent Gazebo model pose + native contact + observed ON_GROUND/disarm',truth_touchdown=truth_touchdown,contacts=contacts,interrupted=interrupted,
   elapsed_s=time.monotonic()-started,offset_enu_m=[a.east,a.north],loss_height_m=a.loss_height,abort_height_m=a.abort_height,interruption=interruption,samples=samples)
  if observer:observer.close()

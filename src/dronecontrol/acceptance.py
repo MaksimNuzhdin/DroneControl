@@ -79,7 +79,7 @@ def main(suite='core'):
     if not regression:ledger['A06']['result']='NOT RUN'
     mark('A07',['gazebo-four-point-mission-final.json','gazebo-mission-interruptions.json','gazebo-mission-timeout.json'],'Independent waypoint errors <=2 m, native contact classification, RTL/disarm and observed pause/resume/cancel and actual interrupted-upload timeout/retry')
     if not regression:ledger['A07']['result']='NOT RUN'
-    mark('A08',['gazebo-flight.json','gazebo-precision-seed11-final.json','gazebo-urban-occlusion.json'],'FIELD flight, LANDING native touchdown and URBAN geometry occlusion with independent evaluator contacts')
+    mark('A08',['gazebo-flight.json','gazebo-precision-seed10-final.json','gazebo-urban-occlusion.json'],'FIELD flight, LANDING native touchdown and URBAN geometry occlusion with independent evaluator contacts')
     follow_names=[f'gazebo-follow-seed{seed}-final.json' for seed in (7,9,11)]
     mark('A09',follow_names,'Three fixed-seed runs score 60 simulation seconds at 8 m using evaluator-only model truth; centering/visibility/range thresholds enforced')
     mark('A10',follow_names+['gazebo-urban-occlusion.json','gazebo-follow-watchdog-final.json'],'Frozen video and actual building occlusion stop visual flight; restored images/target do not restore the task')

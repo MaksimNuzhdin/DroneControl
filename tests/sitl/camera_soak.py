@@ -96,7 +96,7 @@ metrics['processes']=process_metrics
 if a.mixed:
     checks.update(duration=a.duration>=1800,continuous_companion=metrics['companion_sessions']==1,mixed_tasks=len(metrics['task_kinds'])>=2,recording=metrics['recorded_samples']>=20)
     checks['bounded_process_memory']=all(name in process_metrics and process_metrics[name]['process_generations']==1 and process_metrics[name]['rss_growth_pct']<=20 for name in ('companion','ground','gazebo','sitl'))
-result=dict(mixed=a.mixed,result='PASS' if all(checks.values()) else 'FAIL',duration_s=a.duration,warmup_s=a.warmup,reference_profile=reference_profile,metrics=metrics,checks=checks,failures=failures,samples=rows)
+result=dict(mixed=a.mixed,result='PASS' if all(checks.values()) else 'FAIL',duration_s=a.duration,warmup_s=a.warmup,scenario=scenario,reference_profile=reference_profile,metrics=metrics,checks=checks,failures=failures,samples=rows)
 a.output.parent.mkdir(exist_ok=True,parents=True);a.output.write_text(json.dumps(result,indent=2))
 print(json.dumps({k:v for k,v in result.items() if k!='samples'},indent=2))
 if result['result']!='PASS':raise SystemExit(1)

@@ -97,7 +97,8 @@ try:
   if a.occlusion and s['task']['state']=='PAUSED':
    assert not visible and target[1]>=23.5,'Loss must correspond to actual building occlusion'
    wait(lambda s:s['telemetry']['mode']=='BRAKE' and s['authority']['source']=='NONE',3)
-   loss=dict(occlusion_to_observed_brake_s=time.monotonic()-loss_began,truth=truth)
+   loss=dict(additional_wait_for_observed_brake_s=time.monotonic()-loss_began,truth=truth,
+    latency_scope='Additional wait after observing PAUSED; not full occlusion-to-stop latency')
    frame=requests.get(b+'/api/frame.jpg',timeout=2);frame.raise_for_status();a.output.with_suffix('.jpg').write_bytes(frame.content)
    motion_id=uuid.uuid4().hex;stimulus(False)
    wait(lambda s:s['vision']['state']=='fresh' and bool((s['vision'].get('observation') or {}).get('estimate')),10)
