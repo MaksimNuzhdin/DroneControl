@@ -38,3 +38,5 @@ PSC_VELXY_P 3
 # Explicitly confirmed mission start replaces raising a virtual RC throttle.
 # Bit 1 permits AUTO takeoff without an RC throttle gesture; pre-arm checks stay enabled.
 AUTO_OPTIONS 2
+# Do not inherit the firmware default that continues pilot-controlled modes on GCS loss.
+FS_OPTIONS 0

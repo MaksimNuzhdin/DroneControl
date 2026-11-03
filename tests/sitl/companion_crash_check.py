@@ -6,13 +6,14 @@ GCS heartbeat. The dead companion cannot send HOLD. Restart restores no lease.
 import argparse
 import json
 import os
+import signal
 import sys
 import time
 import uuid
 from pathlib import Path
 import requests
 from dronecontrol.domain import ROOT
-from dronecontrol.processes import ProcessGroup
+from dronecontrol.processes import ProcessGroup,identity
 
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--output',type=Path,default=ROOT/'artifacts/sitl-companion-crash.json')
@@ -37,13 +38,19 @@ def command(action,**extra):
 try:
     state=get('/api/v1/drone/state');assert state['profile']['environment']=='SIM' and state['profile']['endpoint']=='udpin:127.0.0.1:14550'
     assert not state['telemetry']['armed']
+    deadline=time.monotonic()+90
+    while not state['telemetry']['ekf_ok'] or state['telemetry']['local_ned'] is None:
+        if time.monotonic()>deadline:raise AssertionError('Navigation did not settle')
+        time.sleep(.2);state=get('/api/v1/drone/state')
     records=group.status();companion=next(row for row in records if row['name']=='companion' and row['alive'])
     assert 'dronecontrol' in companion['argv'] and 'companion' in companion['argv']
     sim=get('/api/v1/sim/status');assert sim['running'] and sim['scenario']['sitl_only'] is True
     post('/api/v1/sim/rc',dict(roll=1500,pitch=1500,throttle=1500,yaw=1500,mode_pwm=1500,enabled=False))
     command('guided');command('arm');command('takeoff',altitude_m=10)
     assert get('/api/v1/sim/rc')['observed_armed'] is True
-    killed_at=time.monotonic();group.stop(['companion']);stopped=True
+    assert identity(companion['pid'])==companion['identity']
+    killed_at=time.monotonic();os.kill(companion['pid'],signal.SIGKILL);stopped=True
+    group.stop(['companion'])
     rtl_seen=False;disarmed_seen=False
     deadline=time.monotonic()+80
     while time.monotonic()<deadline:

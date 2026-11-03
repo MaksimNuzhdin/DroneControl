@@ -1,0 +1,134 @@
+{
+  "implementation_date": "2026-11-03",
+  "software_checks": {
+    "unit": 29,
+    "integration": 19,
+    "cameradrone": 19
+  },
+  "software_total": 67,
+  "software_runs": [
+    {
+      "name": "unit",
+      "result": "PASS",
+      "exit_code": 0,
+      "artifact": "artifacts/unit-acceptance.log"
+    },
+    {
+      "name": "integration",
+      "result": "PASS",
+      "exit_code": 0,
+      "artifact": "artifacts/integration-acceptance.log"
+    },
+    {
+      "name": "cameradrone",
+      "result": "PASS",
+      "exit_code": 0,
+      "artifact": "artifacts/cameradrone-acceptance.log"
+    }
+  ],
+  "acceptance": {
+    "A01": {
+      "criterion": "Clean checkout and offline rendered restart",
+      "result": "BLOCKED",
+      "reason": "Gazebo Harmonic and a validated renderer are unavailable on the implementation host"
+    },
+    "A02": {
+      "criterion": "SITL + Gazebo flight with corresponding onboard frames",
+      "result": "BLOCKED",
+      "reason": "Gazebo Harmonic and a validated renderer are unavailable on the implementation host"
+    },
+    "A03": {
+      "criterion": "720p30, 10-minute bounded rendering and preview metrics",
+      "result": "BLOCKED",
+      "reason": "Gazebo Harmonic and a validated renderer are unavailable on the implementation host"
+    },
+    "A04": {
+      "criterion": "5 Hz telemetry and localhost command request p95 < 500 ms under mixed load",
+      "result": "NOT RUN",
+      "reason": "Full acceptance requires its real scenario and measured evidence"
+    },
+    "A05": {
+      "criterion": "Dead-man expiry and speed below 0.3 m/s within 3 s in rendered FIELD",
+      "result": "FAIL",
+      "reason": "Internal-physics stop-response check failed the 3 s threshold; TTL revocation passes; rendered FIELD not run",
+      "artifact": "artifacts/sitl-tuned-flight.json"
+    },
+    "A06": {
+      "criterion": "Two-client conflict and FC-observed virtual RC takeover",
+      "result": "PASS",
+      "reason": "Client conflict tests plus real FC-observed independent virtual-RC LOITER takeover and 10 s without GUIDED restoration; physical receiver NOT RUN",
+      "artifact": "artifacts/sitl-virtual-rc.json"
+    },
+    "A07": {
+      "criterion": "Four waypoints, RTL, landing and mission failure handling",
+      "result": "NOT RUN",
+      "reason": "Real internal-physics four-point mission, RTL and observed landing/disarm PASS; rendered accuracy/contact/pause/cancel acceptance remains",
+      "artifact": "artifacts/sitl-four-point-mission-confirmed-auto.json"
+    },
+    "A08": {
+      "criterion": "Three rendered scenes and building occlusion",
+      "result": "BLOCKED",
+      "reason": "Gazebo Harmonic and a validated renderer are unavailable on the implementation host"
+    },
+    "A09": {
+      "criterion": "60-second metric follow at 8 m across three seeds",
+      "result": "BLOCKED",
+      "reason": "Gazebo Harmonic and a validated renderer are unavailable on the implementation host"
+    },
+    "A10": {
+      "criterion": "Loss, occlusion and frozen-frame HOLD without automatic resume",
+      "result": "NOT RUN",
+      "reason": "Full acceptance requires its real scenario and measured evidence"
+    },
+    "A11": {
+      "criterion": "At least four of five precision landings within 0.5 m",
+      "result": "BLOCKED",
+      "reason": "Gazebo Harmonic and a validated renderer are unavailable on the implementation host"
+    },
+    "A12": {
+      "criterion": "FC-observed failure matrix including companion crash",
+      "result": "NOT RUN",
+      "reason": "Real FC GCS failsafe after companion shutdown observed through independent receiver; full GPS/EKF/battery/disk/video/pause failure matrix remains",
+      "artifact": "artifacts/sitl-companion-crash.json"
+    },
+    "A13": {
+      "criterion": "Pinned CameraDrone offline regression",
+      "result": "PASS",
+      "reason": "Pinned offline regression executed; physical Pi/RTP hardware tests NOT RUN",
+      "artifact": "artifacts/cameradrone-acceptance.log"
+    },
+    "A14": {
+      "criterion": "30-minute mixed rendered session with memory trend",
+      "result": "BLOCKED",
+      "reason": "Gazebo Harmonic and a validated renderer are unavailable on the implementation host"
+    },
+    "A15": {
+      "criterion": "Read-only replay, validation, request ordering, HW isolation and secret-free exports",
+      "result": "PASS",
+      "reason": "Local HTTP/API and transport tests cover replay read-only, stale/duplicate ordering, nonfinite/frame validation, HW simulation isolation and secret-free state/diagnostics"
+    }
+  },
+  "complete": false,
+  "real_sitl": {
+    "four_waypoint_mission": {
+      "result": "PASS",
+      "elapsed_s": 106.77356884602341,
+      "artifact": "artifacts/sitl-four-point-mission-confirmed-auto.json"
+    },
+    "virtual_rc": {
+      "result": "PASS",
+      "elapsed_s": 47.3088485430053,
+      "artifact": "artifacts/sitl-virtual-rc.json"
+    },
+    "stop_response": {
+      "result": "FAIL",
+      "elapsed_s": 21.113319027994294,
+      "artifact": "artifacts/sitl-tuned-flight.json"
+    },
+    "abrupt_companion_crash": {
+      "result": "PASS",
+      "elapsed_s": 85.2566451690218,
+      "artifact": "artifacts/sitl-companion-crash.json"
+    }
+  }
+}

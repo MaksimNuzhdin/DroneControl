@@ -34,7 +34,7 @@ class CompanionTests(unittest.TestCase):
         self.service.link.connect(self.service.profile)
         self.wire.push(M.MAVLink_heartbeat_message(2,3,129,4,4,3))
         now=time.monotonic()
-        self.service.link.telemetry.update(ekf_ok=True,gps_fix=3,position_at=now,local_at=now,
+        self.service.link.telemetry.update(ekf_ok=True,gps_fix=3,position_at=now,local_at=now,gps_at=now,ekf_at=now,
             local_ned=[0,0,-10],altitude_relative_m=10,battery_percent=100,landed=False)
         self.service.link.poll()
         self.service.start()
@@ -122,3 +122,11 @@ class CompanionTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.service.submit('mission_upload',dict(points=[42]))
         self.assertIsNone(self.service.last_error)
         self.assertTrue(self.service.link.ready())
+
+    def test_transport_error_does_not_leave_a_running_task_blocking_reconnect(self):
+        self.follow()
+        def fail(**kwargs):raise OSError('Simulated transport loss')
+        self.wire.recv_match=fail
+        self.wait(lambda:self.service.snapshot()['task']['state']=='FAILED')
+        self.assertIsNone(self.service.authority.lease)
+        self.assertIsNone(self.service.link.connection)

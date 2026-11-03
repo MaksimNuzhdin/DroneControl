@@ -107,6 +107,8 @@ class Companion:
         t = self.link.snapshot()
         return bool(self.link.ready() and t['position_age_ms'] is not None and t['position_age_ms'] <= self.profile['telemetry_timeout_s']*1000
                     and t['local_age_ms'] is not None and t['local_age_ms'] <= self.profile['telemetry_timeout_s']*1000
+                    and t['gps_age_ms'] is not None and t['gps_age_ms'] <= self.profile['telemetry_timeout_s']*1000
+                    and t['ekf_age_ms'] is not None and t['ekf_age_ms'] <= self.profile['telemetry_timeout_s']*1000
                     and (t['gps_fix'] or 0) >= 3 and t['ekf_ok'] is True)
 
     def _movement_ready(self, require_guided=True):
@@ -490,6 +492,8 @@ class Companion:
                     self.last_error = str(exc)
                     self.journal.add('error',message='Companion tick failed: '+str(exc))
                     self.authority.revoke('Companion error')
+                    if self._task_active():
+                        self._task_state('FAILED','Companion transport/control error: '+str(exc))
                     self.link.close()
             time.sleep(max(0,.05-(time.monotonic()-began)))
 

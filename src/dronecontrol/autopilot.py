@@ -27,7 +27,7 @@ class AutopilotLink:
         self.last_heartbeat_sent = 0
         self.last_home_request = 0
         self.telemetry = dict(connected=False, heartbeat_at=None, position_at=None, local_at=None,
-                              mode='UNKNOWN', armed=False, landed=None, gps_fix=None, ekf_ok=None,
+                              mode='UNKNOWN', armed=False, landed=None, gps_fix=None, ekf_ok=None,gps_at=None,ekf_at=None,
                               battery_percent=None, voltage_v=None, home=None, latitude=None, longitude=None,
                               altitude_relative_m=None, altitude_amsl_m=None, velocity_ned=None,
                               local_ned=None, heading_rad=None, prearm_messages=[])
@@ -55,7 +55,11 @@ class AutopilotLink:
         if self.mission and self.mission['state'] not in ('verified','failed'):
             self.mission.update(state='failed', reason='Transport disconnected')
         self.telemetry.update(connected=False, heartbeat_at=None, position_at=None, local_at=None,
-                              mode='UNKNOWN', armed=False, landed=None, local_ned=None,home=None)
+                              mode='UNKNOWN', armed=False, landed=None, local_ned=None,home=None,gps_fix=None,ekf_ok=None,gps_at=None,ekf_at=None,
+                              battery_percent=None,voltage_v=None,latitude=None,longitude=None,altitude_relative_m=None,altitude_amsl_m=None,
+                              velocity_ned=None,heading_rad=None,prearm_messages=[])
+        self.telemetry.pop('mission_item_reached',None)
+        self.telemetry.pop('mission_current',None)
 
     def ready(self):
         stamp = self.telemetry['heartbeat_at']
@@ -264,8 +268,10 @@ class AutopilotLink:
                          voltage_v=msg.voltage_battery/1000 if msg.voltage_battery != 65535 else None)
             elif kind == 'GPS_RAW_INT':
                 t['gps_fix'] = msg.fix_type
+                t['gps_at'] = now
             elif kind == 'EKF_STATUS_REPORT':
                 # ATTITUDE, HORIZ_VEL, VERT_VEL, POS_HORIZ_ABS and POS_VERT_ABS; reject uninitialised EKF.
+                t['ekf_at'] = now
                 t['ekf_ok'] = (msg.flags & (1|2|4|16|32)) == (1|2|4|16|32) and not bool(msg.flags & 1024)
             elif kind == 'STATUSTEXT':
                 text = msg.text.rstrip('\x00')
@@ -317,5 +323,7 @@ class AutopilotLink:
         now = self.clock()
         result['heartbeat_age_ms'] = round((now-result['heartbeat_at'])*1000) if result['heartbeat_at'] is not None else None
         result['position_age_ms'] = round((now-result['position_at'])*1000) if result['position_at'] is not None else None
+        result['gps_age_ms'] = round((now-result['gps_at'])*1000) if result['gps_at'] is not None else None
+        result['ekf_age_ms'] = round((now-result['ekf_at'])*1000) if result['ekf_at'] is not None else None
         result['local_age_ms'] = round((now-result['local_at'])*1000) if result['local_at'] is not None else None
         return result

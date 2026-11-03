@@ -111,3 +111,9 @@ class LinkTests(unittest.TestCase):
         self.heartbeat(armed=True)
         self.link.telemetry['landed']=False
         with self.assertRaises(Conflict):self.link.command('takeoff',10)
+
+    def test_reconnect_does_not_keep_old_vehicle_health(self):
+        self.link.telemetry.update(gps_fix=6,ekf_ok=True,gps_at=self.now,ekf_at=self.now,latitude=12,local_ned=[1,2,3])
+        self.link.close()
+        for name in ('gps_fix','ekf_ok','gps_at','ekf_at','latitude','local_ned'):
+            self.assertIsNone(self.link.telemetry[name])

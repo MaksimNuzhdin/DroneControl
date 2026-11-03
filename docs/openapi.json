@@ -3322,7 +3322,46 @@
           "altitude_m": {
             "type": "number"
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "enum": [
+                    "arm",
+                    "guided",
+                    "takeoff"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "confirmed"
+              ],
+              "properties": {
+                "confirmed": {
+                  "const": true
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "action": {
+                  "const": "takeoff"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "altitude_m"
+              ]
+            }
+          }
+        ]
       },
       "TaskStart": {
         "type": "object",
@@ -3400,10 +3439,13 @@
             "const": 1
           },
           "id": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^[a-z0-9-]{1,64}$"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
           },
           "environment": {
             "enum": [
@@ -3412,50 +3454,202 @@
             ]
           },
           "endpoint": {
-            "type": "string"
+            "type": "string",
+            "description": "Explicit udpin/udpout/tcp IPv4 endpoint or HW-only /dev/ serial path. SIM network endpoints must be loopback; no broadcast or discovery."
           },
           "baudrate": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 9600,
+            "maximum": 1500000
           },
           "vehicle_sysid": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
           },
           "vehicle_compid": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
           },
           "source_sysid": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
           },
           "source_compid": {
-            "type": "integer"
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 255
           },
           "camera_source": {
-            "type": "string"
+            "enum": [
+              "gazebo",
+              "simulator",
+              "replay",
+              "pi"
+            ]
           },
           "camera_id": {
-            "type": "string"
+            "enum": [
+              "front",
+              "down"
+            ]
           },
           "origin": {
-            "type": "object"
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "latitude",
+              "longitude",
+              "altitude_amsl_m"
+            ],
+            "properties": {
+              "latitude": {
+                "type": "number",
+                "minimum": -85,
+                "maximum": 85
+              },
+              "longitude": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              },
+              "altitude_amsl_m": {
+                "type": "number",
+                "minimum": -500,
+                "maximum": 9000
+              }
+            }
           },
           "limits": {
-            "type": "object"
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "horizontal_mps",
+              "vertical_mps",
+              "yaw_radps",
+              "acceleration_mps2",
+              "radius_m",
+              "min_altitude_m",
+              "max_altitude_m"
+            ],
+            "description": "max_altitude_m must be >= min_altitude_m",
+            "properties": {
+              "horizontal_mps": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 10
+              },
+              "vertical_mps": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 3
+              },
+              "yaw_radps": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 2
+              },
+              "acceleration_mps2": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 10
+              },
+              "radius_m": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 1000
+              },
+              "min_altitude_m": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 100
+              },
+              "max_altitude_m": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 120
+              }
+            }
           },
           "camera": {
-            "type": "object"
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "width",
+              "height",
+              "hfov_rad",
+              "calibrated",
+              "distortion",
+              "body_from_optical"
+            ],
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 320,
+                "maximum": 1920
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 240,
+                "maximum": 1080
+              },
+              "hfov_rad": {
+                "type": "number",
+                "minimum": 0.3,
+                "maximum": 2.5
+              },
+              "calibrated": {
+                "type": "boolean"
+              },
+              "distortion": {
+                "type": "array",
+                "minItems": 5,
+                "maxItems": 5,
+                "items": {
+                  "type": "number",
+                  "minimum": -10,
+                  "maximum": 10
+                }
+              },
+              "body_from_optical": {
+                "type": "array",
+                "minItems": 3,
+                "maxItems": 3,
+                "description": "Right-handed orthonormal camera-optical to body-FRD rotation; checked at runtime",
+                "items": {
+                  "type": "array",
+                  "minItems": 3,
+                  "maxItems": 3,
+                  "items": {
+                    "type": "number",
+                    "minimum": -1,
+                    "maximum": 1
+                  }
+                }
+              }
+            }
           },
           "lease_ttl_s": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 0.5
           },
           "telemetry_timeout_s": {
-            "type": "integer"
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 5
           },
           "frame_timeout_s": {
-            "type": "number"
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 0.5
           },
           "camera_endpoint": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "description": "Plain private HTTP(S) endpoint without credentials, paths, query or fragment"
           }
         },
         "example": {
@@ -3518,7 +3712,26 @@
           "lease_ttl_s": 0.3,
           "telemetry_timeout_s": 2,
           "frame_timeout_s": 0.5
-        }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "environment": {
+                  "const": "HW"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "camera_source": {
+                  "const": "pi"
+                }
+              }
+            }
+          }
+        ],
+        "description": "Versioned vehicle profile. System IDs must differ. Contextual endpoint, envelope and rotation constraints are also checked by the runtime."
       }
     }
   }

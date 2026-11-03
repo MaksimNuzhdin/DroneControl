@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
-paths=['acceptance-core.json','sitl-four-point-mission.json','sitl-stable-flight-final.json','sitl-tuned-flight.json','sitl-virtual-rc.json']
+paths=['acceptance-core.json','sitl-four-point-mission-confirmed-auto.json','sitl-stable-flight-final.json','sitl-tuned-flight.json','sitl-virtual-rc.json']
 rows=[]
 for name in paths:
     path=ROOT/'artifacts'/name
