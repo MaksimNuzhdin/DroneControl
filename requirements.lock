@@ -20,3 +20,4 @@ setuptools==80.9.0
 packaging==25.0
 wheel==0.45.1
 future==1.0.0
+empy==3.3.4
