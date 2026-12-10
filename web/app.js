@@ -168,6 +168,7 @@ function appendEvent(event){if(event.type==='telemetry')return;const row=documen
 async function poll(){if(pollBusy||replay)return;pollBusy=true;try{const value=await api('/api/v1/drone/state');render(value);$('landing-readiness').textContent=(value.landing_commission?.state || 'unverified').toUpperCase()+' · '+(value.landing_commission?.reason || 'Explicit SIM commissioning required');}catch(error){light('companion-light',false);$('companion-label').textContent=TEXT.unavailable;keys.clear();lease=null;$('notice').textContent=error.message;}finally{pollBusy=false;}}
 async function slowPoll(){if(replay)return;try{
   const [camera,health,sim]=await Promise.all([api('/api/status'),api('/api/v1/drone/health'),api('/api/v1/sim/status')]);
+  window.CameraControls?.update(camera,Boolean(replay));
   const age=camera.source?.kind==='gazebo'?health.gazebo_camera.frame_age_ms:camera.frame_age_ms;
   const sourceFresh=age!==null&&age<=500&&camera.status==='running';previewActive=sourceFresh;const fresh=sourceFresh&&Date.now()-lastPreviewAt<=500;$('video-label').textContent=fresh?`${camera.source.kind} · ${scalar(age,0)} ms`:age!==null?'Stale':'Unavailable';light('video-light',fresh);
   $('video-badge').textContent=camera.source?.kind==='simulator'?TEXT.lab:fresh?'● LIVE · '+camera.source.kind.toUpperCase():age===null?'NO SIGNAL':TEXT.stale;$('video-badge').className='video-badge'+(fresh?'':' stale');
@@ -180,13 +181,13 @@ async function slowPoll(){if(replay)return;try{
   $('sim-state').textContent=sim.running?`${sim.scenario.world.toUpperCase()} · ${sim.scenario.sitl_only?'SITL ONLY / NO RENDERED CAMERA':'Gazebo + SITL'} · seed ${sim.scenario.seed} · RTF ${scalar(sim.real_time_factor,2)}`:'Rendered simulation not running';
   $('recorder-error').hidden=!camera.recording_error;$('recorder-error').textContent=camera.recording_error?`Recording stopped: ${camera.recording_error}`:'';
   recording=Boolean(camera.recording);$('record').textContent=recording?'■ Stop recording':'● Record';
-}catch(error){$('video').hidden=true;$('video-label').textContent=TEXT.unavailable;}}
+}catch(error){window.CameraControls?.unavailable();$('video').hidden=true;$('video-label').textContent=TEXT.unavailable;}}
 function startEvents(){const stream=new EventSource('/api/v1/drone/events?after='+eventCursor);for(const name of ['command','task','authority','link','autopilot','error','mission','startup','mission_item_reached'])stream.addEventListener(name,event=>{if(replay)return;const value=JSON.parse(event.data);eventCursor=Math.max(eventCursor,value.sequence||0);appendEvent(value);});stream.addEventListener('snapshot',event=>{if(!replay)render(JSON.parse(event.data));});stream.onerror=()=>{};}
 async function refreshSessions(){try{const response=await api('/api/v1/drone/sessions');$('sessions').replaceChildren(new Option('Select a recorded flight session',''));response.sessions.forEach(s=>$('sessions').append(new Option(s.id.slice(0,12)+' · '+Math.round(s.bytes/1024)+' KB',s.id)));}catch(error){}}
 $('load-replay').onclick=action(async()=>{
   if(lease || state?.authority.source!=='NONE')throw Error('Release active control before opening replay');const id=$('sessions').value;if(!id)throw Error('Select a session');
   const response=await fetch('/api/v1/drone/sessions/'+encodeURIComponent(id));if(!response.ok)throw Error('Replay could not be loaded');const text=await response.text();replayRows=text.split('\n').filter(Boolean).map(line=>JSON.parse(line)).filter(row=>row.type==='telemetry');if(!replayRows.length)throw Error('No telemetry in this session');
-  replay=structuredClone(state);$('replay-controls').hidden=false;$('replay-position').max=replayRows.length-1;$('replay-position').value=0;$('video').hidden=true;showReplay();
+  replay=structuredClone(state);window.CameraControls?.update(null,true);$('replay-controls').hidden=false;$('replay-position').max=replayRows.length-1;$('replay-position').value=0;$('video').hidden=true;showReplay();
 });
 function showReplay(){const row=replayRows[Number($('replay-position').value)];render({...replay,telemetry:row.telemetry,authority:row.authority,trail:[]});}
 $('replay-position').oninput=showReplay;$('exit-replay').onclick=()=>{replay=null;$('replay-controls').hidden=true;poll();};
